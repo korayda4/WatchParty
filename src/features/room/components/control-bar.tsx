@@ -1,0 +1,126 @@
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
+import { cn } from "@/core/lib/cn";
+import { Button, type ButtonProps } from "@/core/ui/button";
+import {
+  Chat,
+  ExitFullscreen,
+  Fullscreen,
+  Mic,
+  MicOff,
+  Resync,
+  ScreenShare,
+  Settings,
+  Theater,
+  Timer,
+} from "@/core/ui/icons";
+
+type Toggle = { on: boolean; onToggle: () => void; disabled?: boolean };
+
+export type ControlBarProps = {
+  variant: "bar" | "overlay";
+  info?: ReactNode;
+  /** Leading slot, e.g. the connection indicator in fullscreen. */
+  status?: ReactNode;
+  mic: Toggle;
+  screen: Toggle & { supported: boolean };
+  onSettings: () => void;
+  playback?: { canSync: boolean; onSync: () => void; onCountdown: () => void };
+  theater?: Toggle;
+  fullscreen: Toggle;
+  chat?: Toggle & { unread: number };
+};
+
+const OverlayContext = createContext(false);
+
+/** One row of controls; `bar` sits under the player, `overlay` floats over it in fullscreen. */
+export function ControlBar({ variant, info, status, mic, screen, onSettings, playback, theater, fullscreen, chat }: ControlBarProps) {
+  const overlay = variant === "overlay";
+
+  return (
+    <OverlayContext.Provider value={overlay}>
+      <div
+        className={cn(
+          "flex items-center gap-3",
+          overlay ? "material rounded-md p-1.5 shadow-float" : "min-h-10 flex-wrap justify-between",
+        )}
+      >
+        {info && <div className="min-w-0 flex-1">{info}</div>}
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {status && <Group>{status}</Group>}
+          <Group>
+            <Control label={mic.on ? "Mikrofonu kapat" : "Mikrofonu aç"} danger={!mic.on} onClick={mic.onToggle} disabled={mic.disabled}>
+              {mic.on ? <Mic /> : <MicOff />}
+            </Control>
+            {screen.supported && (
+              <Control
+                label={screen.on ? "Paylaşımı durdur" : "Ekranı paylaş"}
+                active={screen.on}
+                onClick={screen.onToggle}
+                disabled={screen.disabled}
+              >
+                <ScreenShare weight={screen.on ? "fill" : "regular"} />
+              </Control>
+            )}
+            <Control label="Ayarlar" onClick={onSettings}>
+              <Settings />
+            </Control>
+          </Group>
+
+          {playback && (
+            <Group>
+              {playback.canSync && (
+                <Control label="Arkadaşını senin konumuna getir" onClick={playback.onSync}>
+                  <Resync />
+                </Control>
+              )}
+              <Control label="İkinizde 3-2-1 say" onClick={playback.onCountdown}>
+                <Timer />
+              </Control>
+            </Group>
+          )}
+
+          <Group>
+            {chat && (
+              <span className="relative">
+                <Control label={chat.on ? "Sohbeti gizle" : "Sohbeti göster"} active={chat.on} onClick={chat.onToggle}>
+                  <Chat weight={chat.on ? "fill" : "regular"} />
+                </Control>
+                {chat.unread > 0 && !chat.on && (
+                  <span className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-sm bg-danger px-1 text-[10px] font-semibold text-white tabular-nums">
+                    {chat.unread > 9 ? "9+" : chat.unread}
+                  </span>
+                )}
+              </span>
+            )}
+            {theater && (
+              <Control label={theater.on ? "Varsayılan görünüm" : "Tiyatro modu"} active={theater.on} onClick={theater.onToggle}>
+                <Theater weight={theater.on ? "fill" : "regular"} />
+              </Control>
+            )}
+            <Control label={fullscreen.on ? "Tam ekrandan çık" : "Tam ekran"} onClick={fullscreen.onToggle}>
+              {fullscreen.on ? <ExitFullscreen /> : <Fullscreen />}
+            </Control>
+          </Group>
+        </div>
+      </div>
+    </OverlayContext.Provider>
+  );
+}
+
+function Control({ label, danger, active, children, ...props }: ButtonProps & { label: string; danger?: boolean; active?: boolean }) {
+  const overlay = useContext(OverlayContext);
+  let variant: ButtonProps["variant"] = overlay ? "material" : "secondary";
+  if (danger) variant = "danger-tinted";
+  return (
+    <Button size="icon" variant={variant} pressed={!overlay && !!active} title={label} aria-label={label} {...props}>
+      {children}
+    </Button>
+  );
+}
+
+function Group({ children }: { children: ReactNode }) {
+  return <div className="flex items-center gap-1.5 [&+&]:border-l [&+&]:border-line-soft [&+&]:pl-1.5">{children}</div>;
+}
