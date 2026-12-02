@@ -36,12 +36,15 @@ const proofInput = (side: "host" | "guest", roomId: string, nonce: string) => `$
  *  - proves a stored credential (HMAC challenge-response, both directions) and
  *    is let in automatically — this is what makes page reloads seamless, or
  *  - waits for the host to approve; approval mints a new credential.
- * Only one guest can be active at a time.
+ * Only one guest can be active at a time: anyone else is told the room is full
+ * straight away, and the same guest joining from a second tab retires the first.
  */
 export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProbe {
   private peer: PeerType | null = null;
   private conn: DataConnection | null = null;
   private pending: { conn: DataConnection; hello: Hello; markActive: () => void } | null = null;
+  /** clientId of the guest behind `conn` (host side). */
+  private activeClientId: string | null = null;
   private handlers = new Map<string, Set<Handler>>();
   private backlog: RoomMessage[] = [];
   private callHandlers = new Map<CallKind, Set<CallHandler>>();
@@ -223,6 +226,18 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
           this.setState({ status: "rejected" });
           this.destroy();
           return;
+        case "hs-full":
+          this.setState({ status: "full" });
+          this.destroy();
+          return;
+      }
+    });
+
+    // Retired by a newer tab of ours: stop here instead of reconnecting (which would retire that tab in turn).
+    c.on("data", (raw) => {
+      if ((raw as HandshakeMessage)?.t === "hs-replaced") {
+        this.setState({ status: "replaced", remoteName: null });
+        this.destroy();
       }
     });
 
@@ -260,6 +275,14 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
           nonce: String(msg.nonce ?? "").slice(0, 64),
           hasCredential: !!msg.hasCredential,
         };
+        // Two people per room: a different person gets "full" at once, without bothering the host.
+        const someoneElseIn = !!this.conn && this.conn !== c && this.conn.open && this.activeClientId !== hello.clientId;
+        const someoneElseAsking = !!this.pending && this.pending.conn !== c && this.pending.hello.clientId !== hello.clientId;
+        if (someoneElseIn || someoneElseAsking) {
+          phase = "pending";
+          this.turnAway(c);
+          return;
+        }
         grant = hello.hasCredential ? this.creds.findGuest(hello.clientId) : null;
         if (grant) {
           phase = "challenged";
@@ -277,7 +300,7 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
         const expected = await hmac(grant.secret, proofInput("guest", this.roomId, hostNonce));
         if (safeEqual(expected, msg.proof)) {
           phase = "active";
-          this.activate(c, hello.name, null);
+          this.activate(c, hello.name, hello.clientId, null);
         } else {
           phase = "pending";
           this.requestApproval(c, hello, markActive);
@@ -293,6 +316,7 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
       }
       if (this.conn === c && !this.destroyed) {
         this.conn = null;
+        this.activeClientId = null;
         this.setState({ status: "waiting-guest", remoteName: null });
         this.onPeerGone();
       }
@@ -300,22 +324,30 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
 
   }
 
+  /** Tell a third person the room is full; the short delay lets the message leave before the channel closes. */
+  private turnAway(c: DataConnection) {
+    this.sendWire(c, { t: "hs-full" });
+    setTimeout(() => c.close(), 300);
+  }
+
   private requestApproval(c: DataConnection, hello: Hello, markActive: () => void) {
     if (this.pending && this.pending.conn !== c) {
-      this.sendWire(c, { t: "hs-rejected" });
-      setTimeout(() => c.close(), 300);
-      return;
+      // Same person asking again (e.g. reloaded while waiting): the newer request replaces the old one.
+      this.pending.conn.close();
     }
     this.pending = { conn: c, hello, markActive };
     this.sendWire(c, { t: "hs-pending" });
     this.setState({ pendingRequest: { name: hello.name } });
   }
 
-  private activate(c: DataConnection, name: string, newSecret: string | null) {
+  private activate(c: DataConnection, name: string, clientId: string, newSecret: string | null) {
     const previous = this.conn;
     this.conn = c;
+    this.activeClientId = clientId;
     if (previous && previous !== c) {
-      previous.close();
+      // Same guest, newer tab (or a reload): retire the old connection so it doesn't fight back.
+      this.sendWire(previous, { t: "hs-replaced" });
+      setTimeout(() => previous.close(), 300);
       this.onPeerGone();
     }
     this.sendWire(c, { t: "hs-welcome", name: this.name, ...(newSecret ? { secret: newSecret } : {}) });
@@ -329,7 +361,7 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
     const secret = randomSecret(32);
     this.creds.saveGuest(p.hello.clientId, p.hello.name, secret);
     p.markActive();
-    this.activate(p.conn, p.hello.name, secret);
+    this.activate(p.conn, p.hello.name, p.hello.clientId, secret);
   }
 
   reject() {

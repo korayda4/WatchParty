@@ -12,16 +12,41 @@ import { ScreenBroadcast, captureConstraints } from "./screen-broadcast";
 export const canShareScreen = () =>
   typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
 
+/**
+ * Sharing the whole screen with system audio would also capture this tab, i.e. the
+ * friend's own voice, and send it straight back to them as an echo. Where the
+ * browser can, leave this tab's sound out of the capture.
+ */
+const restrictOwnAudio = () =>
+  (navigator.mediaDevices.getSupportedConstraints() as MediaTrackSupportedConstraints & { restrictOwnAudio?: boolean })
+    .restrictOwnAudio
+    ? { restrictOwnAudio: true }
+    : {};
+
 function displayOptions(): DisplayMediaStreamOptions {
   const quality = mediaPrefs.get().streamQuality;
   return {
     video: captureConstraints(quality, QUALITY_PRESETS[quality].fps),
     // Tab/system audio: stereo, no voice processing, so music & dialogue stay intact.
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } },
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: { ideal: 2 },
+      ...restrictOwnAudio(),
+    },
     selfBrowserSurface: "exclude",
     surfaceSwitching: "include",
     systemAudio: "include",
   } as DisplayMediaStreamOptions;
+}
+
+type FocusController = { setFocusBehavior(b: "focus-captured-surface" | "no-focus-change"): void };
+
+/** CaptureController lets the page decide whether the browser switches to the shared tab. */
+function makeCaptureController(): FocusController | null {
+  const Ctor = (globalThis as { CaptureController?: new () => FocusController }).CaptureController;
+  return Ctor ? new Ctor() : null;
 }
 
 const bufferMs = () => BUFFER_PRESETS[mediaPrefs.get().streamBuffer].ms;
@@ -74,11 +99,19 @@ export function useScreenShare(media: MediaLink, bus: MessageBus<RoomMessage>, c
 
   const start = useCallback(async () => {
     let stream: MediaStream;
+    const controller = makeCaptureController();
     try {
       // Must be the first await: the picker needs the click's user activation.
-      stream = await navigator.mediaDevices.getDisplayMedia(displayOptions());
+      stream = await navigator.mediaDevices.getDisplayMedia({ ...displayOptions(), ...(controller ? { controller } : {}) });
     } catch {
       return; // picker cancelled
+    }
+    // Chrome normally jumps to the shared tab. Stay here instead: the share plays full size on
+    // this page with the room's overlays. Has to run right after the picker resolves.
+    try {
+      controller?.setFocusBehavior("no-focus-change");
+    } catch {
+      /* window/screen shares, or an older browser */
     }
     stop(false);
     dropIncoming();
@@ -114,10 +147,13 @@ export function useScreenShare(media: MediaLink, bus: MessageBus<RoomMessage>, c
           if (b.fps <= 30) return false;
           b.setFps(30);
           return true;
-        case "priority-detail":
-          if (mediaPrefs.get().streamPriority === "detail") return false;
+        case "priority-detail": {
+          // "Sabit" already holds the resolution (and the bit rate, which "Netlik" would give up).
+          const p = mediaPrefs.get().streamPriority;
+          if (p === "detail" || p === "stable") return false;
           mediaPrefs.set({ streamPriority: "detail" });
           return true;
+        }
         case "lower-quality": {
           const next = QUALITY_ORDER[QUALITY_ORDER.indexOf(mediaPrefs.get().streamQuality) + 1];
           if (!next) return false;
@@ -182,7 +218,7 @@ export function useScreenShare(media: MediaLink, bus: MessageBus<RoomMessage>, c
       const now = mediaPrefs.get();
       const b = broadcast.current;
       if (now.streamBuffer !== last.streamBuffer) incoming.current?.setPlayoutDelay(bufferMs());
-      if (b && watched(now) !== watched(last)) b.applyPrefs();
+      if (b && watched(now) !== watched(last)) void b.applyPrefs();
       if (b && now.streamCodec !== last.streamCodec) {
         void resolveCodec().then((c) => {
           if (broadcast.current === b && b.setCodec(c)) setCodec(c);

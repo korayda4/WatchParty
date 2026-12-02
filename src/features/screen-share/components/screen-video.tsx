@@ -8,10 +8,23 @@ import { SpeakerHigh, SpeakerOff } from "@/core/ui/icons";
 import { AudioSink } from "@/features/call/components/audio-sink";
 import { mediaPrefs, useMediaPrefs } from "@/features/settings/media-prefs";
 
+/** Film level while someone in the voice chat is talking (when "lower under speech" is on). */
+const DUCK_GAIN = 0.3;
+
 /** Friend's shared screen. Picture in a muted <video>; sound through AudioSink (speaker, volume, delay). */
-export function ScreenVideo({ stream, controlsHidden }: { stream: MediaStream; controlsHidden?: boolean }) {
+export function ScreenVideo({
+  stream,
+  controlsHidden,
+  talking,
+}: {
+  stream: MediaStream;
+  controlsHidden?: boolean;
+  /** Someone in the voice chat is talking right now. */
+  talking?: boolean;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
-  const { screenVolume, audioDelayMs } = useMediaPrefs();
+  const { screenVolume, audioDelayMs, duckWhileTalking } = useMediaPrefs();
+  const duck = talking && duckWhileTalking ? DUCK_GAIN : 1;
   const [hasAudio, setHasAudio] = useState(() => stream.getAudioTracks().length > 0);
   const [muted, setMuted] = useState(false);
 
@@ -32,7 +45,7 @@ export function ScreenVideo({ stream, controlsHidden }: { stream: MediaStream; c
   return (
     <div className="relative size-full">
       <video ref={ref} autoPlay playsInline muted className="size-full bg-black object-contain" />
-      <AudioSink stream={stream} volume={muted ? 0 : screenVolume} delayMs={audioDelayMs} unlockLabel="Yayının sesini aç" />
+      <AudioSink stream={stream} volume={muted ? 0 : screenVolume * duck} delayMs={audioDelayMs} unlockLabel="Yayının sesini aç" />
 
       <div
         className={cn(

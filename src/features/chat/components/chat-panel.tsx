@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowUp, Close } from "@/core/ui/icons";
+import { ArrowRight, Close } from "@/core/ui/icons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { cn } from "@/core/lib/cn";
 import { Button } from "@/core/ui/button";
-import { Card, CardHeader, CardTitle } from "@/core/ui/card";
+import { Card } from "@/core/ui/card";
 import type { ChatMessage } from "../use-chat";
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -38,15 +38,12 @@ export function ChatPanel({
   };
 
   return (
-    <Card tone={variant === "overlay" ? "material" : "default"} padding="none" className={cn("flex min-h-0 flex-col", className)}>
-      <CardHeader className={cn(variant === "overlay" && "border-white/10")}>
-        <CardTitle>Sohbet</CardTitle>
-        {onClose && (
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Sohbeti kapat">
-            <Close />
-          </Button>
-        )}
-      </CardHeader>
+    <Card tone={variant === "overlay" ? "material" : "default"} padding="none" className={cn("relative flex min-h-0 flex-col", className)}>
+      {onClose && (
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Sohbeti kapat" className="absolute top-1.5 right-1.5 z-10">
+          <Close />
+        </Button>
+      )}
 
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
         {messages.length === 0 && (
@@ -64,7 +61,7 @@ export function ChatPanel({
               <p
                 className={cn(
                   "rounded-md px-2.5 py-1.5 text-[13px] leading-snug wrap-break-word whitespace-pre-wrap",
-                  m.mine ? "bg-accent text-white" : variant === "overlay" ? "bg-white/12" : "bg-surface-3",
+                  m.mine ? "bg-white/16 text-fg" : variant === "overlay" ? "bg-white/8" : "bg-surface-2",
                 )}
               >
                 {m.text}
@@ -74,17 +71,20 @@ export function ChatPanel({
         })}
       </div>
 
-      <form onSubmit={submit} className={cn("flex gap-2 border-t p-2.5", variant === "overlay" ? "border-white/10" : "border-line")}>
+      <form onSubmit={submit} className="flex items-center gap-2 p-2.5">
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={disabled ? "Arkadaşın bağlanınca yazabilirsin" : "Mesaj"}
+          placeholder={disabled ? "Arkadaşın bağlanınca yazabilirsin" : "Mesaj yaz…"}
           disabled={disabled}
           maxLength={1000}
-          className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-2 text-[13px] outline-none placeholder:text-subtle disabled:opacity-60"
+          className={cn(
+            "h-10 min-w-0 flex-1 rounded-md px-3.5 text-[14px] outline-none transition-[background-color,box-shadow] placeholder:text-subtle focus:ring-2 focus:ring-fg/12 disabled:opacity-60",
+            variant === "overlay" ? "bg-white/10 focus:bg-white/14" : "bg-surface-2 focus:bg-surface-3",
+          )}
         />
-        <Button type="submit" variant="primary" size="icon" disabled={disabled || !text.trim()} aria-label="Gönder">
-          <ArrowUp />
+        <Button type="submit" variant="primary" size="icon-lg" disabled={disabled || !text.trim()} aria-label="Gönder">
+          <ArrowRight weight="bold" />
         </Button>
       </form>
     </Card>

@@ -9,6 +9,7 @@ import {
   Fullscreen,
   Mic,
   MicOff,
+  PictureInPicture,
   Resync,
   ScreenShare,
   Settings,
@@ -26,6 +27,8 @@ export type ControlBarProps = {
   mic: Toggle;
   screen: Toggle & { supported: boolean };
   onSettings: () => void;
+  /** Always-on-top mini window (voice + chat) for watching in another tab. */
+  pip?: Toggle;
   playback?: { canSync: boolean; onSync: () => void; onCountdown: () => void };
   theater?: Toggle;
   fullscreen: Toggle;
@@ -35,7 +38,7 @@ export type ControlBarProps = {
 const OverlayContext = createContext(false);
 
 /** One row of controls; `bar` sits under the player, `overlay` floats over it in fullscreen. */
-export function ControlBar({ variant, info, status, mic, screen, onSettings, playback, theater, fullscreen, chat }: ControlBarProps) {
+export function ControlBar({ variant, info, status, mic, screen, onSettings, pip, playback, theater, fullscreen, chat }: ControlBarProps) {
   const overlay = variant === "overlay";
 
   return (
@@ -67,6 +70,11 @@ export function ControlBar({ variant, info, status, mic, screen, onSettings, pla
             <Control label="Ayarlar" onClick={onSettings}>
               <Settings />
             </Control>
+            {pip && (
+              <Control label={pip.on ? "Mini pencereyi kapat" : "Mini pencere"} active={pip.on} onClick={pip.onToggle} disabled={pip.disabled}>
+                <PictureInPicture />
+              </Control>
+            )}
           </Group>
 
           {playback && (

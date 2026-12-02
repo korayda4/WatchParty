@@ -6,10 +6,17 @@ import { SpeakerHigh } from "@/core/ui/icons";
 import { useSinkId } from "@/features/settings/audio-output";
 import { useMediaPrefs } from "@/features/settings/media-prefs";
 
+/** Volume glides instead of jumping (no clicks when the film is lowered under speech). */
+const FADE_DOWN_MS = 150;
+const FADE_UP_MS = 450;
+const FADE_STEP_MS = 16;
+
 /**
  * The single place a remote stream's audio is played.
- * - follows the chosen speaker (setSinkId) and a volume
- * - optional delay line (Web Audio) to re-align audio that runs ahead of video
+ * - follows the chosen speaker (setSinkId) and a volume, faded smoothly
+ * - plays the WebRTC track directly, which keeps it in the echo canceller's
+ *   reference; a Web Audio delay line is used only when a delay is set,
+ *   to re-align audio that runs ahead of video
  * - if the browser blocks autoplay, the next tap anywhere unlocks it
  */
 export function AudioSink({
@@ -20,7 +27,7 @@ export function AudioSink({
 }: {
   stream: MediaStream | null;
   volume: number;
-  /** Omit for a direct path (lowest latency). */
+  /** Omit or 0 for the direct path (lowest latency, best echo cancellation). */
   delayMs?: number;
   unlockLabel?: string;
 }) {
@@ -30,7 +37,7 @@ export function AudioSink({
   const [blocked, setBlocked] = useState(false);
   const { speakerId } = useMediaPrefs();
   useSinkId(ref, speakerId);
-  const useDelayLine = delayMs !== undefined;
+  const useDelayLine = (delayMs ?? 0) > 0;
   const audioTrack = stream?.getAudioTracks()[0] ?? null;
 
   // Wire the stream → (delay) → <audio>.
@@ -77,7 +84,23 @@ export function AudioSink({
   }, [stream, audioTrack, useDelayLine]);
 
   useEffect(() => {
-    if (ref.current) ref.current.volume = Math.min(1, Math.max(0, volume));
+    const el = ref.current;
+    if (!el) return;
+    const target = Math.min(1, Math.max(0, volume));
+    const from = el.volume;
+    if (Math.abs(target - from) < 0.01) {
+      el.volume = target;
+      return;
+    }
+    // A timer rather than animation frames: it keeps running when the tab is in the background.
+    const duration = target < from ? FADE_DOWN_MS : FADE_UP_MS;
+    const start = performance.now();
+    const id = setInterval(() => {
+      const k = Math.min(1, (performance.now() - start) / duration);
+      el.volume = from + (target - from) * k;
+      if (k >= 1) clearInterval(id);
+    }, FADE_STEP_MS);
+    return () => clearInterval(id);
   }, [volume]);
 
   useEffect(() => {

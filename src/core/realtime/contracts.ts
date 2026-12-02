@@ -29,8 +29,12 @@ export type CallOptions = { sdp?: SdpTuning };
 export type SendQuality = {
   maxBitrateKbps: number;
   maxFramerate?: number;
-  /** What to give up first when CPU or bandwidth run short. */
-  degradation?: "balanced" | "maintain-resolution" | "maintain-framerate";
+  /**
+   * What to give up first when CPU or bandwidth run short.
+   * "maintain-framerate-and-resolution" gives up nothing (frames are dropped instead);
+   * browsers that don't know it fall back to "maintain-resolution".
+   */
+  degradation?: "balanced" | "maintain-resolution" | "maintain-framerate" | "maintain-framerate-and-resolution";
   /** Relative share of bandwidth vs. other streams. */
   priority?: "very-low" | "low" | "medium" | "high";
   audioMaxKbps?: number;

@@ -2,24 +2,26 @@
 
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFullscreen } from "@/core/hooks/use-fullscreen";
 import { useIdle } from "@/core/hooks/use-idle";
 import { useLatest } from "@/core/hooks/use-latest";
 import { useMediaQuery } from "@/core/hooks/use-media-query";
 import { cn } from "@/core/lib/cn";
 import { Button } from "@/core/ui/button";
-import { Play, SignOut, Spinner } from "@/core/ui/icons";
+import { Play, Question, SignOut, Spinner } from "@/core/ui/icons";
 import { Toaster } from "@/core/ui/toast";
 import { Wordmark } from "@/core/ui/wordmark";
 import { AudioSink } from "@/features/call/components/audio-sink";
-import { VoicePanel, VoicePip, type VoiceParticipant } from "@/features/call/components/voice-presence";
+import { VoiceOverlay } from "@/features/call/components/voice-overlay";
+import { VoicePanel, type VoiceParticipant } from "@/features/call/components/voice-presence";
 import { useLocalMedia } from "@/features/call/local-media-context";
 import { useAudioLevel } from "@/features/call/use-audio-level";
+import { useTalking } from "@/features/call/use-talking";
 import { useVoiceCall } from "@/features/call/use-voice-call";
 import { ChatPanel } from "@/features/chat/components/chat-panel";
-import { ChatToast } from "@/features/chat/components/chat-toast";
-import { useChat, type ChatMessage } from "@/features/chat/use-chat";
+import { FloatingMessages } from "@/features/chat/components/floating-messages";
+import { useChat } from "@/features/chat/use-chat";
 import { ConnectionIndicator, StreamHealthChip } from "@/features/connection-health/components/connection-indicator";
 import { HealthDialog } from "@/features/connection-health/components/health-dialog";
 import { fmtCodec, fmtStream } from "@/features/connection-health/format";
@@ -29,16 +31,17 @@ import { useStreamFixes } from "@/features/connection-health/use-stream-fixes";
 import { useScreenShare } from "@/features/screen-share/use-screen-share";
 import { SettingsDialog } from "@/features/settings/components/settings-dialog";
 import { useMediaPrefs } from "@/features/settings/media-prefs";
-import { LinkBar } from "@/features/watch/components/link-bar";
 import { WatchStage } from "@/features/watch/components/watch-stage";
 import { displayHost, sourceInfo } from "@/features/watch/source";
 import { useWatchRoom } from "@/features/watch/use-watch-room";
 import { useLatency, useLatencyProbe, useMediaLink, useRoomBus, useRoomState } from "../room-context";
 import { sessionStore } from "../session-store";
+import { useDocumentPip } from "../use-document-pip";
 import { ControlBar, type ControlBarProps } from "./control-bar";
+import { HelpDialog } from "./help-dialog";
 import { InviteButton } from "./invite-button";
 import { JoinRequestDialog } from "./join-request-dialog";
-import { RoomStatusBadge } from "./room-status-badge";
+import { PipPanel } from "./pip-panel";
 
 /** Autoplay with sound needs a user gesture; a reloaded tab doesn't have one yet. */
 const hasUserGesture = () =>
@@ -89,6 +92,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const { idle, handlers: idleHandlers } = useIdle(2500);
   const hideChrome = fs.isFullscreen && idle;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [needsGesture, setNeedsGesture] = useState(() => resumed && !hasUserGesture());
 
   // ---- chat visibility + unread ----
@@ -96,14 +100,13 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const chatVisible = !immersive || drawerOpen;
   const chatVisibleRef = useLatest(chatVisible);
   const [unread, setUnread] = useState(0);
-  const [toast, setToast] = useState<ChatMessage | null>(null);
   const chat = useChat(bus, myName, {
-    onIncoming: (m) => {
+    onIncoming: () => {
       if (chatVisibleRef.current) return;
       setUnread((n) => n + 1);
-      setToast(m);
     },
   });
+  const incoming = chat.messages.filter((m) => !m.mine);
   const openChat = () => {
     setDrawerOpen(true);
     setUnread(0);
@@ -113,6 +116,28 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
     setUnread(0);
   };
 
+  // ---- mini window over other tabs (Document Picture-in-Picture) ----
+  const pip = useDocumentPip();
+  const openPip = pip.open;
+  // Chrome opens it by itself when you switch tabs while the mic is in use (e.g. to the tab you share).
+  useEffect(() => {
+    const session = navigator.mediaSession;
+    if (!session || !pip.supported) return;
+    const action = "enterpictureinpicture" as MediaSessionAction;
+    try {
+      session.setActionHandler(action, () => void openPip());
+    } catch {
+      return; // browser doesn't know the action
+    }
+    return () => {
+      try {
+        session.setActionHandler(action, null);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [pip.supported, openPip]);
+
   const leave = () => {
     sessionStore.updateRoom(roomId, { joined: false });
     router.push("/");
@@ -121,10 +146,19 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   // ---- voice participants ----
   const localLevel = useAudioLevel(localState.mic.on ? localState.micTrack : null);
   const remoteLevel = useAudioLevel(voice.remote?.getAudioTracks()[0]);
-  const me: VoiceParticipant = { name: myName, micOn: localState.mic.on, level: localLevel };
+  // Each person's ping as they measure it (the friend reports theirs with the health samples).
+  const me: VoiceParticipant = { name: myName, micOn: localState.mic.on, level: localLevel, pingMs: connected ? latencyMs : null };
   const friend: VoiceParticipant | null = connected
-    ? { name: friendName, micOn: voice.remoteMic, level: remoteLevel, note: voice.remote ? undefined : "Ses bağlanıyor" }
+    ? {
+        name: friendName,
+        micOn: voice.remoteMic,
+        level: remoteLevel,
+        note: voice.remote ? undefined : "Ses bağlanıyor",
+        pingMs: health.remote?.pingMs ?? latencyMs,
+      }
     : null;
+  // Own voice only counts with echo cancellation on: without it the mic also hears the film and would keep it lowered.
+  const talking = useTalking([prefs.echoCancellation ? localLevel : 0, voice.remoteMic ? remoteLevel : 0]);
   const emptySlot =
     role === "host" && !everConnected ? (
       <InviteButton roomId={roomId} size="sm" label="Davet linkini kopyala" />
@@ -145,6 +179,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
       disabled: !connected,
     },
     onSettings: () => setSettingsOpen(true),
+    pip: pip.supported ? { on: !!pip.pipWindow, onToggle: () => (pip.pipWindow ? pip.close() : void pip.open()) } : undefined,
     playback:
       watch.source && !sharing ? { canSync: watch.controllable, onSync: watch.pushSync, onCountdown: watch.startCountdown } : undefined,
     theater: wide && !fs.isFullscreen ? { on: theater, onToggle: toggleTheater } : undefined,
@@ -156,19 +191,27 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
+      {/* Opens from black: the end of the TV zoom from the lobby. */}
+      <div aria-hidden className="room-curtain" />
       {/* Header */}
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-3 sm:px-4">
         <NextLink href="/" className="flex shrink-0 items-center" aria-label="WatchParty, ana sayfa">
           <Wordmark size="sm" />
         </NextLink>
-        <div className="mx-auto w-full max-w-xl min-w-0">
-          <LinkBar onOpen={watch.open} />
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 ml-auto">
           <ConnectionIndicator health={health} onOpen={() => setHealthOpen(true)} />
-          <RoomStatusBadge className="hidden md:inline-flex" />
           {role === "host" && <InviteButton roomId={roomId} className="hidden sm:inline-flex" />}
-          <Button variant="ghost" size="icon" onClick={leave} title="Odadan ayrıl" aria-label="Odadan ayrıl">
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={() => setHelpOpen(true)}
+            title="Nasıl kullanılır?"
+            aria-label="Nasıl kullanılır?"
+            className="[&_svg]:size-[18px]"
+          >
+            <Question weight="bold" />
+          </Button>
+          <Button variant="danger-soft" size="icon" onClick={leave} title="Odadan ayrıl" aria-label="Odadan ayrıl">
             <SignOut />
           </Button>
         </div>
@@ -192,12 +235,15 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
               watch={watch}
               localShare={screen.localShare}
               remoteShare={screen.remoteShare}
-              remoteName={friendName}
-              canShare={screen.supported && connected}
+              canShare={screen.supported}
+              shareDisabled={!connected}
               onShare={() => void screen.start()}
               onStopShare={screen.stop}
               controlsHidden={hideChrome}
               outgoing={outgoing}
+              talking={talking}
+              onOpen={watch.open}
+              floatingLink={!fs.isFullscreen}
             />
 
             <div
@@ -212,9 +258,6 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
 
             {immersive && (
               <div className={cn("pointer-events-none absolute inset-0 transition-opacity duration-300", hideChrome && "opacity-0")}>
-                <div className={cn("pointer-events-auto absolute top-3 right-3", drawerOpen && "sm:right-[calc(20rem+1.5rem)]")}>
-                  <VoicePip me={me} friend={friend} />
-                </div>
                 {drawerOpen && (
                   <ChatPanel
                     variant="overlay"
@@ -225,13 +268,13 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
                     className="pointer-events-auto absolute inset-x-3 bottom-3 h-[55%] sm:inset-x-auto sm:top-3 sm:right-3 sm:h-auto sm:w-80"
                   />
                 )}
-                {!drawerOpen && (
-                  <div className="pointer-events-auto absolute bottom-16 left-3">
-                    <ChatToast message={toast} onOpen={openChat} />
-                  </div>
-                )}
               </div>
             )}
+
+            {/* Discord-style "who's talking" in the corner of the picture, always there. */}
+            <VoiceOverlay people={friend ? [friend, me] : [me]} className="pointer-events-none absolute top-3 left-3 z-5" />
+            {/* New messages from the friend float in for ten seconds each, over whatever is playing. */}
+            <FloatingMessages messages={incoming} onOpen={openChat} className="absolute right-3 bottom-16 z-5" />
 
             {fs.isFullscreen && (
               <div
@@ -280,6 +323,17 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
 
       <AudioSink stream={voice.remote} volume={prefs.voiceVolume} unlockLabel={`${friendName} sesini aç`} />
       <JoinRequestDialog />
+      {pip.pipWindow && (
+        <PipPanel
+          pipWindow={pip.pipWindow}
+          people={friend ? [friend, me] : [me]}
+          messages={chat.messages}
+          onSend={chat.send}
+          mic={controls.mic}
+          connected={connected}
+        />
+      )}
+      <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <HealthDialog
         open={healthOpen}
         onClose={() => setHealthOpen(false)}
@@ -305,6 +359,14 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
 function RoomBanner({ roomId }: { roomId: string }) {
   const { status, role, everConnected, remoteName } = useRoomState();
   if (status === "connected") return null;
+
+  if (status === "replaced") {
+    return (
+      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-[13px] text-muted">
+        Bu odaya başka bir sekmeden girdin. Bu sekmeyi kapatabilirsin.
+      </div>
+    );
+  }
 
   if (everConnected) {
     const who =

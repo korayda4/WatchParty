@@ -18,6 +18,7 @@ import {
   BUFFER_ORDER,
   BUFFER_PRESETS,
   CODEC_LABELS,
+  PRIORITY_ORDER,
   PRIORITY_PRESETS,
   QUALITY_ORDER,
   QUALITY_PRESETS,
@@ -30,7 +31,7 @@ import {
 } from "../media-prefs";
 import { useMediaDevices } from "../use-media-devices";
 
-type Tab = "audio" | "stream";
+type Tab = "audio" | "stream" | "fix";
 
 export function SettingsDialog({
   open,
@@ -54,11 +55,12 @@ export function SettingsDialog({
           options={[
             { value: "stream", label: "Yayın" },
             { value: "audio", label: "Ses" },
+            { value: "fix", label: "Sorun giderme" },
           ]}
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {tab === "audio" ? <AudioTab /> : <StreamTab onOpenHealth={onOpenHealth} />}
+        {tab === "audio" ? <AudioTab /> : tab === "fix" ? <FixTab onOpenHealth={onOpenHealth} /> : <StreamTab />}
       </div>
     </Dialog>
   );
@@ -113,7 +115,10 @@ function AudioTab() {
             />
           </div>
         </Field>
-        <Field label="Yankı engelleme" hint="Kulaklık takmıyorsan açık bırak.">
+        <Field
+          label="Yankı engelleme"
+          hint="Hoparlörden çıkan her sesi (film, arkadaşının sesi) mikrofondan temizler. Kulaklık takmıyorsan açık bırak."
+        >
           <div className="flex justify-end">
             <Switch
               checked={prefs.echoCancellation}
@@ -146,6 +151,18 @@ function AudioTab() {
         </Field>
         <VolumeField label="Arkadaşının sesi" value={prefs.voiceVolume} onChange={(v) => mediaPrefs.set({ voiceVolume: v })} />
         <VolumeField label="Yayın sesi" value={prefs.screenVolume} onChange={(v) => mediaPrefs.set({ screenVolume: v })} />
+        <Field
+          label="Konuşurken yayını kıs"
+          hint="Biri konuşurken film sesi azalır. Kulaklıksız kullanımda yankıyı ve sesin kesilmesini önler."
+        >
+          <div className="flex justify-end">
+            <Switch
+              checked={prefs.duckWhileTalking}
+              onCheckedChange={(v) => mediaPrefs.set({ duckWhileTalking: v })}
+              aria-label="Konuşurken yayını kıs"
+            />
+          </div>
+        </Field>
       </Group>
     </>
   );
@@ -176,7 +193,7 @@ function useCodecSupport() {
 
 const TOLERANCES = ["0.3", "0.5", "1", "2"] as const;
 
-function StreamTab({ onOpenHealth }: { onOpenHealth?: () => void }) {
+function StreamTab() {
   const prefs = useMediaPrefs();
   const support = useCodecSupport();
   const hardware = support ? VIDEO_CODECS.filter((c) => support.encode[c].powerEfficient) : [];
@@ -197,7 +214,7 @@ function StreamTab({ onOpenHealth }: { onOpenHealth?: () => void }) {
             aria-label="Yayın önceliği"
             value={prefs.streamPriority}
             onValueChange={(v) => mediaPrefs.set({ streamPriority: v })}
-            options={(Object.keys(PRIORITY_PRESETS) as StreamPriority[]).map((k) => ({ value: k, label: PRIORITY_PRESETS[k].label }))}
+            options={PRIORITY_ORDER.map((k) => ({ value: k, label: PRIORITY_PRESETS[k].label }))}
           />
         </Field>
         <Field
@@ -247,8 +264,16 @@ function StreamTab({ onOpenHealth }: { onOpenHealth?: () => void }) {
           </div>
         </Field>
       </Group>
+    </>
+  );
+}
 
-      <Group title="Sorun giderme">
+function FixTab({ onOpenHealth }: { onOpenHealth?: () => void }) {
+  const prefs = useMediaPrefs();
+
+  return (
+    <>
+      <Group title="Otomatik">
         <Field label="Otomatik düzelt" hint="Takılma ve işlemci darboğazında ayarları kendiliğinden uyarlar.">
           <div className="flex justify-end">
             <Switch checked={prefs.autoFix} onCheckedChange={(v) => mediaPrefs.set({ autoFix: v })} aria-label="Otomatik düzelt" />

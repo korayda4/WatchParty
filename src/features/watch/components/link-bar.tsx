@@ -26,10 +26,10 @@ export function LinkBar({ onOpen, disabled, className }: { onOpen: (input: strin
   };
 
   return (
-    <form onSubmit={submit} className={cn("flex h-9 w-full", className)}>
+    <form onSubmit={submit} className={cn("flex h-9 w-full text-left", className)}>
       <label
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 rounded-l-md border border-r-0 bg-surface pl-3 transition-colors focus-within:border-accent",
+          "flex min-w-0 flex-1 items-center gap-2 rounded-l-md border border-r-0 bg-surface pl-3 transition-colors focus-within:border-fg/30",
           invalid ? "border-danger" : "border-line",
         )}
       >
@@ -43,7 +43,7 @@ export function LinkBar({ onOpen, disabled, className }: { onOpen: (input: strin
           disabled={disabled}
           placeholder="Link veya <iframe> kodu yapıştır"
           aria-label="İzlenecek link"
-          className="h-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] outline-none placeholder:text-subtle"
+          className="h-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] outline-none focus-visible:outline-none placeholder:text-subtle"
         />
       </label>
       <button

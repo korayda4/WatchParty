@@ -19,14 +19,33 @@ export type LocalMediaState = {
 
 const initialDevice: DeviceState = { on: false, permission: "unknown", busy: false };
 
-function audioConstraints(withDevice = true): MediaTrackConstraints {
+/**
+ * Echo cancellation mode. `true` in Chrome only cancels audio that arrived over
+ * WebRTC; the film (YouTube, a video link, shared-screen sound routed through
+ * Web Audio) is not in its reference, so without headphones the mic sends the
+ * film back and the canceller fights it, cutting the speaker's voice.
+ * `"all"` cancels everything this computer plays. Browsers that predate the
+ * mode read the string as `true`; if one rejects it outright we retry with `true`.
+ */
+type EchoMode = "all" | boolean;
+
+function audioConstraints(withDevice = true, echo: EchoMode = "all"): MediaTrackConstraints {
   const p = mediaPrefs.get();
   return {
-    echoCancellation: p.echoCancellation,
+    echoCancellation: (p.echoCancellation ? echo : false) as boolean,
     noiseSuppression: p.noiseSuppression,
     autoGainControl: true,
     ...(withDevice && p.micId ? { deviceId: { exact: p.micId } } : {}),
   };
+}
+
+async function openMic(md: MediaDevices, withDevice: boolean) {
+  try {
+    return await md.getUserMedia({ audio: audioConstraints(withDevice, "all") });
+  } catch (e) {
+    if ((e as Error)?.name !== "TypeError") throw e;
+    return md.getUserMedia({ audio: audioConstraints(withDevice, true) });
+  }
 }
 
 function permissionFromError(e: unknown): Permission {
@@ -155,12 +174,12 @@ export class LocalMedia {
     try {
       let s: MediaStream;
       try {
-        s = await md.getUserMedia({ audio: audioConstraints(true) });
+        s = await openMic(md, true);
       } catch (e) {
         // Saved device unplugged → forget it and use the default.
         if (!isMissingDevice(e) || !mediaPrefs.get().micId) throw e;
         mediaPrefs.set({ micId: "" });
-        s = await md.getUserMedia({ audio: audioConstraints(false) });
+        s = await openMic(md, false);
       }
       this.adopt(s.getAudioTracks()[0]);
     } catch (e) {

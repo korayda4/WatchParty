@@ -1,62 +1,143 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/core/ui/button";
-import { Chat, Mic, Popcorn, ScreenShare, ShieldCheck } from "@/core/ui/icons";
-import { Wordmark } from "@/core/ui/wordmark";
+import { ArrowRight, Close } from "@/core/ui/icons";
+import { Input } from "@/core/ui/input";
+import { FeaturePills } from "@/features/home/feature-pills";
+import { HeroTitle } from "@/features/home/hero-title";
+import { TvPage, type TvHandle } from "@/features/tv/tv-stage";
 import { sessionStore } from "@/features/room/session-store";
 
-const FEATURES = [
-  { icon: Popcorn, title: "Aynı anda oynar", text: "YouTube ve video linklerinde biri durdurunca ikinizde durur." },
-  { icon: ScreenShare, title: "Her site, tam kalite", text: "Sekmeni 60 fps ve stereo sesle paylaş, sınır yok." },
-  { icon: Mic, title: "Sesli sohbet", text: "Odaya girince kendiliğinden başlar, ekstra tık yok." },
-  { icon: Chat, title: "Sohbet", text: "Tam ekranda bile mesajlar köşede belirir." },
-  { icon: ShieldCheck, title: "Sadece davetli", text: "Linke giren herkes senin onayını bekler." },
-];
+/** Room id from a pasted invite link (".../room/<id>") or a bare id. Only safe id characters pass. */
+function parseRoomId(input: string): string | null {
+  const text = input.trim();
+  const fromLink = /\/room\/([A-Za-z0-9-]{8,64})(?:[/?#]|$)/.exec(text)?.[1];
+  if (fromLink) return fromLink;
+  return /^[A-Za-z0-9-]{8,64}$/.test(text) ? text : null;
+}
 
 export default function HomePage() {
   const router = useRouter();
+  const [joining, setJoining] = useState(false);
+  const [invite, setInvite] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const tv = useRef<TvHandle>(null);
+  const [leaving, setLeaving] = useState(false);
+
+  // Next.js keeps this page alive (hidden) while you are in a room, so "back" returns to the same
+  // state. Unlock the buttons as the page hides, so they work again when you come back.
+  useLayoutEffect(
+    () => () => {
+      setLeaving(false);
+    },
+    [],
+  );
+
+  /** Change channel to the room's lobby: same TV, new picture. The zoom into the room comes after the lobby. */
+  const enter = async (href: string) => {
+    if (leaving) return;
+    setLeaving(true);
+    router.prefetch(href);
+    await tv.current?.switchOut();
+    router.push(href);
+  };
 
   const createRoom = () => {
     const id = crypto.randomUUID();
     sessionStore.createHostRoom(id);
-    router.push(`/room/${id}`);
+    void enter(`/room/${id}`);
+  };
+
+  const join = (e: FormEvent) => {
+    e.preventDefault();
+    const id = parseRoomId(invite);
+    if (!id) {
+      setInvalid(true);
+      return;
+    }
+    void enter(`/room/${id}`);
+  };
+
+  const cancelJoin = () => {
+    setJoining(false);
+    setInvite("");
+    setInvalid(false);
   };
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex h-14 items-center border-b border-line px-4">
-        <Wordmark size="sm" />
-      </header>
+    <TvPage ref={tv}>
+      <div className="flex w-full max-w-md flex-col items-center text-center">
+        <HeroTitle />
+        <FeaturePills />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-12 px-4 py-12 sm:px-6">
-        <section className="flex max-w-2xl flex-col items-start gap-5">
-          <h1 className="pt-2">
-            <Wordmark size="lg" />
-          </h1>
-          <p className="text-2xl leading-[1.1] font-semibold tracking-tight sm:text-4xl">
-            Ayrı evlerde,
-            <br />
-            aynı koltukta.
-          </p>
-          <p className="max-w-[52ch] text-[15px] text-muted sm:text-base">
-            Bir oda aç, linki arkadaşına gönder. Aynı videoyu aynı saniyede izleyin, konuşun, yazışın.
-          </p>
-          <Button variant="primary" size="lg" onClick={createRoom} className="px-6">
-            Oda oluştur
-          </Button>
-        </section>
-
-        <ul className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-5">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex flex-col gap-2 bg-surface p-4">
-              <Icon className="size-5 text-accent" />
-              <span className="text-[13px] font-semibold">{title}</span>
-              <span className="text-[13px] leading-snug text-muted">{text}</span>
-            </li>
-          ))}
-        </ul>
-      </main>
-    </div>
+        <motion.div
+          className="mt-10 w-full"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 2, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {joining ? (
+            <form onSubmit={join} className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <Input
+                  size="lg"
+                  autoFocus
+                  value={invite}
+                  invalid={invalid}
+                  onChange={(e) => {
+                    setInvite(e.target.value);
+                    setInvalid(false);
+                  }}
+                  placeholder="Davet linkini yapıştır"
+                  aria-label="Davet linki"
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  disabled={!invite.trim() || leaving}
+                >
+                  Katıl <ArrowRight />
+                </Button>
+              </div>
+              <div className="flex min-h-7 items-center justify-between gap-2 text-left text-xs">
+                <span className={invalid ? "text-danger" : "text-subtle"}>
+                  {invalid
+                    ? "Bu bir davet linkine benzemiyor."
+                    : "Arkadaşının gönderdiği linki ya da oda kodunu gir."}
+                </span>
+                <Button variant="ghost" size="sm" onClick={cancelJoin}>
+                  <Close /> Vazgeç
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={createRoom}
+                disabled={leaving}
+              >
+                Oda oluştur
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => setJoining(true)}
+                disabled={leaving}
+              >
+                Odaya katıl
+              </Button>
+            </div>
+          )}
+        </motion.div>
+      </div>
+    </TvPage>
   );
 }

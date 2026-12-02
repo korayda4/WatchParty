@@ -11,6 +11,8 @@ export type HealthReport = {
   recentFreezes: number;
   /** Consecutive samples in which the sharer's encoder was CPU-limited. */
   cpuStreak: number;
+  /** Round-trip time as this side measures it (shown next to the person's name). */
+  pingMs: number | null;
 };
 
 /** App messages exchanged between the two peers once they're in the room. */
@@ -40,6 +42,10 @@ export type HandshakeMessage =
   | { t: "hs-pending" }
   | { t: "hs-welcome"; name: string; secret?: string }
   | { t: "hs-rejected" }
+  /** Someone else is already in the room (it holds two people). */
+  | { t: "hs-full" }
+  /** The same person joined again from another tab; this older connection is retired. */
+  | { t: "hs-replaced" }
   | { t: "ping"; at: number }
   | { t: "pong"; at: number };
 
@@ -53,6 +59,8 @@ export type RoomStatus =
   | "host-offline" // guest: host not reachable, retrying
   | "connected"
   | "rejected"
+  | "full" // guest: two people are already in the room
+  | "replaced" // guest: this person opened the room in another tab
   | "error";
 
 export type RoomState = {

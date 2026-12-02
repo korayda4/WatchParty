@@ -5,8 +5,14 @@ import {
   QUALITY_PRESETS,
   SCREEN_AUDIO_KBPS,
   mediaPrefs,
+  streamKbps,
   type StreamQuality,
 } from "@/features/settings/media-prefs";
+
+type VideoRate = { startKbps: number; minKbps: number; maxKbps: number };
+
+const sameRate = (a: VideoRate | null, b: VideoRate) =>
+  !!a && a.startKbps === b.startKbps && a.minKbps === b.minKbps && a.maxKbps === b.maxKbps;
 
 const RESEND_MS = 1500;
 /** On restart the old session keeps flowing until the new one has had time to start. */
@@ -25,10 +31,16 @@ export function captureConstraints(quality: StreamQuality, fps: number): MediaTr
 /**
  * The sharer's side of a screen share: one captured stream, sent to the friend
  * as a media session that is tuned for quality and heals itself.
+ *
+ * With a fixed-rate priority (the default) the bit rate is pinned: the
+ * bandwidth estimate starts, stays and tops out at one value derived from the
+ * captured size, so the picture doesn't breathe up and down during a film.
  */
 export class ScreenBroadcast {
   session: MediaSession | null = null;
   fps: number;
+  /** Rate the current session was negotiated with. */
+  private rate: VideoRate | null = null;
   private stopped = false;
   private retry: ReturnType<typeof setTimeout> | null = null;
 
@@ -49,16 +61,17 @@ export class ScreenBroadcast {
   /** Start (or resume) sending to the friend. */
   send() {
     if (this.stopped || this.session || !this.isConnected()) return;
-    const q = QUALITY_PRESETS[mediaPrefs.get().streamQuality];
+    const rate = this.computeRate();
     const session = this.media.call(this.stream, "screen", {
       sdp: {
         codec: this.codec,
-        video: { startKbps: q.startKbps, minKbps: q.minKbps, maxKbps: q.maxKbps },
+        video: rate,
         audio: { stereo: true, maxKbps: SCREEN_AUDIO_KBPS },
       },
     });
     if (!session) return;
     this.session = session;
+    this.rate = rate;
     session.setSendQuality(this.sendQuality());
     session.onClose(() => {
       if (this.session !== session) return;
@@ -83,20 +96,25 @@ export class ScreenBroadcast {
     return true;
   }
 
-  /** Session-only framerate cap (keeps resolution). */
+  /** Session-only framerate cap (keeps resolution and bit rate: fewer frames, more bits each). */
   setFps(fps: number) {
     this.fps = fps;
     void this.video?.applyConstraints(captureConstraints(mediaPrefs.get().streamQuality, fps)).catch(() => {});
     this.session?.setSendQuality(this.sendQuality());
   }
 
-  /** Re-apply the user's quality / priority settings to the live share. */
-  applyPrefs() {
+  /**
+   * Re-apply the user's quality / priority settings to the live share.
+   * A new bit rate has to be negotiated, so that case restarts the session (seamless for the viewer).
+   */
+  async applyPrefs() {
     const quality = mediaPrefs.get().streamQuality;
     this.fps = QUALITY_PRESETS[quality].fps;
     this.applyHints();
-    void this.video?.applyConstraints(captureConstraints(quality, this.fps)).catch(() => {});
-    this.session?.setSendQuality(this.sendQuality());
+    await this.video?.applyConstraints(captureConstraints(quality, this.fps)).catch(() => {});
+    if (this.stopped) return;
+    if (this.session && !sameRate(this.rate, this.computeRate())) this.restart();
+    else this.session?.setSendQuality(this.sendQuality());
   }
 
   getStats(): Promise<MediaStats | null> {
@@ -132,10 +150,21 @@ export class ScreenBroadcast {
     this.stream.getAudioTracks().forEach((t) => (t.contentHint = "music"));
   }
 
+  /** Bit rate for what is being captured right now, under the current quality and priority. */
+  private computeRate(): VideoRate {
+    const p = mediaPrefs.get();
+    const q = QUALITY_PRESETS[p.streamQuality];
+    const s = this.video?.getSettings() ?? {};
+    const target = streamKbps(s.width ?? q.width ?? 1920, s.height ?? q.height ?? 1080, this.fps);
+    return PRIORITY_PRESETS[p.streamPriority].fixedRate
+      ? { startKbps: target, minKbps: target, maxKbps: target }
+      : { startKbps: target, minKbps: q.minKbps, maxKbps: Math.max(target, q.maxKbps) };
+  }
+
   private sendQuality(): SendQuality {
     const p = mediaPrefs.get();
     return {
-      maxBitrateKbps: QUALITY_PRESETS[p.streamQuality].maxKbps,
+      maxBitrateKbps: (this.rate ?? this.computeRate()).maxKbps,
       maxFramerate: this.fps,
       degradation: PRIORITY_PRESETS[p.streamPriority].degradation,
       priority: "high",

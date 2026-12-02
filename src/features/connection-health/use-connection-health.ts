@@ -4,11 +4,15 @@ import { useEffect, useState } from "react";
 import { useLatest } from "@/core/hooks/use-latest";
 import type { MediaStats, MessageBus } from "@/core/realtime/contracts";
 import type { HealthReport, RoomMessage } from "@/features/room/protocol";
-import { evaluate, type Health } from "./evaluate";
+import { calm, evaluate, type Health } from "./evaluate";
 
 const SAMPLE_MS = 2000;
 /** Freezes are summed over this many recent samples. */
 const FREEZE_WINDOW = 3;
+/** A problem must show up in this many samples in a row before anyone is told about it. */
+const CONFIRM_SAMPLES = 2;
+/** Below this many received frames per second the picture is paused or static, so "freezes" mean nothing. */
+const MOVING_FPS = 12;
 
 export type HealthState = Health & {
   pingMs: number | null;
@@ -17,7 +21,7 @@ export type HealthState = Health & {
   remote: HealthReport | null;
 };
 
-const EMPTY_REPORT: HealthReport = { voice: null, screen: null, recentFreezes: 0, cpuStreak: 0 };
+const EMPTY_REPORT: HealthReport = { voice: null, screen: null, recentFreezes: 0, cpuStreak: 0, pingMs: null };
 const OFFLINE: HealthState = {
   level: "offline",
   issues: [],
@@ -71,6 +75,7 @@ function sanitizeReport(x: unknown): HealthReport | null {
     screen: sanitizeStats(r.screen),
     recentFreezes: n(r.recentFreezes, 0, 1000) ?? 0,
     cpuStreak: n(r.cpuStreak, 0, 1000) ?? 0,
+    pingMs: n(r.pingMs, 0, 60_000),
   };
 }
 
@@ -96,6 +101,8 @@ export function useConnectionHealth(opts: {
     let remote: HealthReport | null = null;
     const freezes: number[] = [];
     let cpuStreak = 0;
+    let troubleStreak = 0;
+    let wasVisible = document.visibilityState === "visible";
 
     const off = bus.on("health", (m) => {
       remote = sanitizeReport(m.report);
@@ -109,13 +116,29 @@ export function useConnectionHealth(opts: {
       ]);
       if (!alive) return;
 
-      freezes.push(o.sharing === "friend" ? (screen?.freezes ?? 0) : 0);
+      // Freezes only count while this tab is on screen for the whole interval and the picture is moving.
+      // A hidden or covered window stops painting video, and Chrome then reports every gap as a freeze.
+      const visible = document.visibilityState === "visible";
+      const seen = visible && wasVisible;
+      wasVisible = visible;
+      const moving = (screen?.fps ?? 0) >= MOVING_FPS;
+      freezes.push(o.sharing === "friend" && seen && moving ? (screen?.freezes ?? 0) : 0);
+      const shownScreen = screen && !seen ? { ...screen, droppedPct: null } : screen;
       if (freezes.length > FREEZE_WINDOW) freezes.shift();
       cpuStreak = o.sharing === "me" && screen?.limitation === "cpu" ? cpuStreak + 1 : 0;
 
-      const local: HealthReport = { voice, screen, recentFreezes: freezes.reduce((a, b) => a + b, 0), cpuStreak };
+      const local: HealthReport = {
+        voice,
+        screen: shownScreen,
+        recentFreezes: freezes.reduce((a, b) => a + b, 0),
+        cpuStreak,
+        pingMs: o.pingMs,
+      };
       o.bus.send({ t: "health", report: local });
-      const health = evaluate({ connected: true, pingMs: o.pingMs, sharing: o.sharing, local, remote });
+      const raw = evaluate({ connected: true, pingMs: o.pingMs, sharing: o.sharing, local, remote });
+      // One bad sample is a blip, not a problem: only a lasting one changes the indicator.
+      troubleStreak = raw.level === "fair" || raw.level === "poor" ? troubleStreak + 1 : 0;
+      const health = troubleStreak > 0 && troubleStreak < CONFIRM_SAMPLES ? calm(raw) : raw;
       setState({ ...health, pingMs: o.pingMs, sharing: o.sharing, local, remote });
     };
 

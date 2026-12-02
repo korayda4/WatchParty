@@ -3,7 +3,7 @@ import type { InputHTMLAttributes } from "react";
 import { cn } from "@/core/lib/cn";
 
 export const inputVariants = cva(
-  "w-full min-w-0 rounded-md border bg-surface text-fg placeholder:text-subtle outline-none transition-colors focus:border-accent focus:ring-3 focus:ring-accent/20 disabled:opacity-50",
+  "w-full min-w-0 rounded-md border bg-surface text-fg placeholder:text-subtle outline-none transition-colors focus:border-fg/30 focus:ring-3 focus:ring-fg/10 disabled:opacity-50",
   {
     variants: {
       size: {

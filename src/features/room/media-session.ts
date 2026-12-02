@@ -68,9 +68,22 @@ export function wrapMediaConnection(mc: MediaConnection, requestedTuning: SdpTun
       await sender.setParameters(params).catch(() => {});
       // Separate call: if a browser rejects this field, the bitrate above still sticks.
       if (kind === "video" && q.degradation) {
-        const p2 = sender.getParameters() as RTCRtpSendParameters & { degradationPreference?: string };
-        p2.degradationPreference = q.degradation;
-        await sender.setParameters(p2).catch(() => {});
+        // Newest value first; older browsers reject it, so step back to the closest one they know.
+        const candidates =
+          q.degradation === "maintain-framerate-and-resolution" ? [q.degradation, "maintain-resolution"] : [q.degradation];
+        for (const pref of candidates) {
+          const p2 = sender.getParameters() as Omit<RTCRtpSendParameters, "degradationPreference"> & {
+            degradationPreference?: string;
+          };
+          p2.degradationPreference = pref;
+          const ok = await Promise.resolve()
+            .then(() => sender.setParameters(p2 as RTCRtpSendParameters))
+            .then(
+              () => true,
+              () => false,
+            );
+          if (ok) break;
+        }
       }
     }
   };

@@ -7,14 +7,16 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /** iOS filled */
-        primary: "bg-accent text-white hover:bg-accent-strong",
+        /** Dark-theme filled: light on dark, no hue (the only colour in the UI is the "Party" wordmark). */
+        primary: "bg-fg text-bg hover:bg-white",
         /** GitHub default button */
         secondary: "border border-line bg-surface-2 text-fg hover:border-subtle/60 hover:bg-surface-3",
         ghost: "text-muted hover:bg-surface-2 hover:text-fg",
-        /** iOS tinted: soft background of the semantic color */
-        tinted: "bg-accent/15 text-accent hover:bg-accent/25",
+        /** iOS tinted, neutral: soft light wash */
+        tinted: "bg-fg/10 text-fg hover:bg-fg/15",
         danger: "bg-danger text-white hover:brightness-110",
+        /** Barely-there red: for exits that must not shout */
+        "danger-soft": "bg-danger/10 text-danger/90 hover:bg-danger/20 hover:text-danger",
         "danger-tinted": "bg-danger/15 text-danger hover:bg-danger/25",
         success: "bg-success text-black hover:brightness-110",
         /** Floating over video */
@@ -32,7 +34,7 @@ export const buttonVariants = cva(
         false: "",
       },
     },
-    compoundVariants: [{ variant: "secondary", pressed: true, className: "border-accent/50 bg-accent/15 text-accent" }],
+    compoundVariants: [{ variant: "secondary", pressed: true, className: "border-fg/25 bg-fg/12 text-fg" }],
     defaultVariants: { variant: "secondary", size: "md", pressed: false },
   },
 );

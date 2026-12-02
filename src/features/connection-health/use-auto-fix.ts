@@ -30,8 +30,8 @@ export function useAutoFix(opts: {
     const now = Date.now();
     const t = last.current;
 
-    // Watching the friend's share and it stutters → bigger playout buffer.
-    const stutter = health.issues.some((x) => x.side === "me" && (x.id === "freeze" || x.id === "jitter" || x.id === "loss"));
+    // Watching the friend's share and it visibly stutters (confirmed, not a blip) → bigger playout buffer.
+    const stutter = health.issues.some((x) => x.side === "me" && x.id === "freeze" && x.severity !== "info");
     if (health.sharing === "friend" && stutter && now - t.buffer > BUFFER_COOLDOWN_MS) {
       t.buffer = now;
       void applyFix("raise-buffer", "auto");

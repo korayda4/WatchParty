@@ -65,10 +65,10 @@ export function Lobby({
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center p-4 sm:p-8">
-      <div className="grid w-full max-w-3xl items-center gap-6 md:grid-cols-2 md:gap-10">
+    <div className="flex max-h-full w-full items-center justify-center overflow-y-auto">
+      <div className="grid w-full max-w-3xl items-stretch gap-6 md:grid-cols-2 md:gap-10">
         {/* Mic check */}
-        <Card padding="lg" className="flex flex-col items-center gap-5 text-center">
+        <Card padding="lg" className="flex h-full flex-col items-center justify-center gap-5 text-center">
           <span className={cn("rounded-md p-1 ring-2 transition-[--tw-ring-color] duration-100", speaking ? "ring-success" : "ring-transparent")}>
             <Avatar name={name || "?"} size="lg" />
           </span>

@@ -4,7 +4,7 @@ import type { VideoCodec } from "@/core/realtime/sdp";
 
 export type StreamQuality = "max" | "1080p60" | "1080p" | "720p";
 export type StreamBuffer = "low" | "balanced" | "smooth";
-export type StreamPriority = "balanced" | "detail" | "motion";
+export type StreamPriority = "stable" | "balanced" | "detail" | "motion";
 export type CodecPreference = "auto" | VideoCodec;
 
 export type MediaPrefs = {
@@ -30,9 +30,11 @@ export type MediaPrefs = {
   syncTolerance: number;
   /** Let the app react to stutter / CPU limits on its own. */
   autoFix: boolean;
+  /** Lower the shared film's sound while someone in the voice chat talks. */
+  duckWhileTalking: boolean;
 };
 
-const PREFS_VERSION = 2;
+const PREFS_VERSION = 3;
 
 export const mediaPrefs = createPersistedStore<MediaPrefs>(
   "wf:media-prefs",
@@ -46,21 +48,31 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
     voiceVolume: 1,
     screenVolume: 1,
     streamQuality: "max",
-    streamPriority: "balanced",
+    streamPriority: "stable",
     streamCodec: "auto",
     streamBuffer: "balanced",
     audioDelayMs: 0,
     syncTolerance: 1,
     autoFix: true,
+    duckWhileTalking: true,
   },
   (saved) => {
-    if ((saved.v ?? 1) >= PREFS_VERSION) return saved;
-    // v1 capped sharing at 1080p / 5 Mbps; the room now defaults to unrestricted quality.
-    // The room no longer has a camera.
-    const rest: Record<string, unknown> = { ...saved };
-    delete rest.camId;
-    delete rest.camOn;
-    return { ...(rest as Partial<MediaPrefs>), streamQuality: "max", v: PREFS_VERSION };
+    const v = saved.v ?? 1;
+    if (v >= PREFS_VERSION) return saved;
+    const next: Record<string, unknown> = { ...saved };
+    if (v < 2) {
+      // v1 capped sharing at 1080p / 5 Mbps; the room now defaults to unrestricted quality.
+      // The room no longer has a camera.
+      delete next.camId;
+      delete next.camOn;
+      next.streamQuality = "max";
+    }
+    // v3: shares run at a fixed rate and resolution by default, and echo cancellation now
+    // covers the film as well, so it is safe (and needed) to have it on again.
+    next.streamPriority = "stable";
+    next.echoCancellation = true;
+    next.v = PREFS_VERSION;
+    return next as Partial<MediaPrefs>;
   },
 );
 
@@ -73,7 +85,7 @@ export type QualityPreset = {
   width: number | null;
   height: number | null;
   fps: number;
-  startKbps: number;
+  /** Floor and ceiling when the priority lets the browser adapt (fixed-rate priorities ignore these). */
   minKbps: number;
   maxKbps: number;
 };
@@ -81,71 +93,102 @@ export type QualityPreset = {
 export const QUALITY_PRESETS: Record<StreamQuality, QualityPreset> = {
   max: {
     label: "Maksimum",
-    hint: "Kaynak çözünürlük (4K'ya kadar), 60 fps, bit hızı sınırı yok. Yükü paylaşan taraf taşır.",
+    hint: "Kaynak çözünürlük (4K'ya kadar), 60 fps. Bit hızı çözünürlüğe göre: 1080p ≈ 15, 1440p ≈ 26, 4K ≈ 35 Mbit/sn.",
     width: null,
     height: null,
     fps: 60,
-    startKbps: 10_000,
     minKbps: 1_500,
     maxKbps: 50_000,
   },
   "1080p60": {
     label: "1080p 60",
-    hint: "1920×1080, 60 fps, 20 Mbit/sn'ye kadar.",
+    hint: "1920×1080, 60 fps, ≈ 15 Mbit/sn.",
     width: 1920,
     height: 1080,
     fps: 60,
-    startKbps: 8_000,
     minKbps: 1_500,
     maxKbps: 20_000,
   },
   "1080p": {
     label: "1080p",
-    hint: "1920×1080, 30 fps, 12 Mbit/sn'ye kadar.",
+    hint: "1920×1080, 30 fps, ≈ 7.5 Mbit/sn.",
     width: 1920,
     height: 1080,
     fps: 30,
-    startKbps: 6_000,
     minKbps: 1_000,
     maxKbps: 12_000,
   },
   "720p": {
     label: "720p",
-    hint: "Zayıf bağlantılar için. 1280×720, 30 fps, 6 Mbit/sn'ye kadar.",
+    hint: "Zayıf bağlantılar için. 1280×720, 30 fps, ≈ 4 Mbit/sn.",
     width: 1280,
     height: 720,
     fps: 30,
-    startKbps: 3_000,
     minKbps: 600,
     maxKbps: 6_000,
   },
 };
 
+/** Bits per pixel per frame for film content with a real-time encoder. */
+const BITS_PER_PIXEL = 0.12;
+const STREAM_KBPS_FLOOR = 4_000;
+const STREAM_KBPS_CEILING = 35_000;
+
+/**
+ * Bit rate a share runs at for the size and frame rate actually captured:
+ * ≈ 15 Mbit/s at 1080p60, ≈ 26 at 1440p60, capped at 35 for 4K.
+ * Fixed-rate priorities hold the stream exactly here; adaptive ones start here.
+ */
+export function streamKbps(width: number, height: number, fps: number): number {
+  const kbps = (width * height * fps * BITS_PER_PIXEL) / 1000;
+  const clamped = Math.min(STREAM_KBPS_CEILING, Math.max(STREAM_KBPS_FLOOR, kbps));
+  return Math.round(clamped / 500) * 500;
+}
+
 export const QUALITY_ORDER: StreamQuality[] = ["max", "1080p60", "1080p", "720p"];
 
 export const PRIORITY_PRESETS: Record<
   StreamPriority,
-  { label: string; hint: string; contentHint: string; degradation: NonNullable<SendQuality["degradation"]> }
+  {
+    label: string;
+    hint: string;
+    contentHint: string;
+    degradation: NonNullable<SendQuality["degradation"]>;
+    /** Hold the bit rate at the quality's target instead of letting the browser's estimate move it. */
+    fixedRate: boolean;
+  }
 > = {
-  balanced: {
-    label: "Dengeli",
-    hint: "Film için önerilen. Zorlanırsa çözünürlük ve kare hızı birlikte uyarlanır.",
+  stable: {
+    label: "Sabit",
+    hint: "Önerilen. Çözünürlük, kare hızı ve bit hızı yayın boyunca sabit kalır; tarayıcı kaliteyi kendiliğinden oynatmaz.",
     contentHint: "motion",
-    degradation: "balanced",
+    degradation: "maintain-framerate-and-resolution",
+    fixedRate: true,
   },
   detail: {
     label: "Netlik",
     hint: "Çözünürlük korunur. Zorlanırsa kare hızı düşer, görüntü hep keskin kalır.",
     contentHint: "detail",
     degradation: "maintain-resolution",
+    fixedRate: false,
   },
   motion: {
     label: "Akıcılık",
     hint: "Kare hızı korunur. Zorlanırsa çözünürlük düşer, hareket hep akıcı kalır.",
     contentHint: "motion",
     degradation: "maintain-framerate",
+    fixedRate: false,
+  },
+  balanced: {
+    label: "Uyarlanır",
+    hint: "Zayıf bağlantı için. Zorlanırsa çözünürlük, kare hızı ve bit hızı birlikte uyarlanır.",
+    contentHint: "motion",
+    degradation: "balanced",
+    fixedRate: false,
   },
 };
+
+export const PRIORITY_ORDER: StreamPriority[] = ["stable", "detail", "motion", "balanced"];
 
 export const CODEC_LABELS: Record<CodecPreference, string> = {
   auto: "Otomatik",
