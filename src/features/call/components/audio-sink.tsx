@@ -116,7 +116,7 @@ export function AudioSink({
         <Button
           variant="primary"
           size="lg"
-          className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 shadow-float"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 shadow-float"
           onClick={() => void ref.current?.play().then(() => setBlocked(false), () => {})}
         >
           <SpeakerHigh /> {unlockLabel}

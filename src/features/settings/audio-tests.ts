@@ -49,7 +49,10 @@ export function useTestTone(sinkId: string) {
   return { play, playing };
 }
 
-/** Plays your own microphone back on the selected speaker (use headphones). */
+/**
+ * Plays your own microphone back on the selected speaker (use headphones). Given the call's
+ * `micTrack`, that is your voice as the friend hears it, cleanup included.
+ */
 export function useMicMonitor(track: MediaStreamTrack | null, sinkId: string) {
   const [on, setOn] = useState(false);
   const el = useRef<HTMLAudioElement | null>(null);

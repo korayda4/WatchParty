@@ -10,7 +10,8 @@ import { Dialog } from "@/core/ui/dialog";
 import { Field } from "@/core/ui/form-controls";
 import { CheckCircle, Info, Restart, Warning } from "@/core/ui/icons";
 import { Switch } from "@/core/ui/switch";
-import type { StreamFix } from "@/features/room/protocol";
+import { levelLabel } from "@/features/camera/ladder";
+import type { CameraReport, StreamFix } from "@/features/room/protocol";
 import { mediaPrefs, useMediaPrefs } from "@/features/settings/media-prefs";
 import type { Issue, IssueSide } from "../evaluate";
 import { FIX_LABELS } from "../use-stream-fixes";
@@ -155,6 +156,11 @@ function Details({ health, friendName }: { health: HealthState; friendName: stri
     );
   }
   rows.push(["Sesli sohbet", voiceLine(health.local.voice)]);
+  // Cameras: for context only. They step down on their own when the stream or the voice needs room.
+  const mine = health.local.camera?.out;
+  if (mine) rows.push(["Kameran", cameraLine(mine)]);
+  const theirs = health.remote?.camera?.out;
+  if (theirs) rows.push([`${friendName} kamerası`, cameraLine({ ...theirs, stats: health.local.camera?.in ?? theirs.stats })]);
 
   return (
     <section className="flex flex-col gap-1.5">
@@ -171,6 +177,12 @@ function Details({ health, friendName }: { health: HealthState; friendName: stri
       </Card>
     </section>
   );
+}
+
+function cameraLine(c: NonNullable<CameraReport["out"]>) {
+  if (c.paused) return "Duraklatıldı, bağlantı yayına ayrıldı";
+  const stream = fmtStream(c.stats);
+  return stream === "—" ? `${levelLabel(c.level)} kademe` : `${levelLabel(c.level)} kademe · ${stream}`;
 }
 
 function voiceLine(s: MediaStats | null) {

@@ -5,7 +5,7 @@ import { cn } from "@/core/lib/cn";
 import { Avatar } from "@/core/ui/avatar";
 import { Accordion } from "@/core/ui/accordion";
 import { Card } from "@/core/ui/card";
-import { MicOff, SignalFull, SignalLow, SignalMedium } from "@/core/ui/icons";
+import { MicOff, SignalFull, SignalLow, SignalMedium, VideoCamera } from "@/core/ui/icons";
 import { isSpeaking } from "../use-audio-level";
 
 export type VoiceParticipant = {
@@ -16,6 +16,8 @@ export type VoiceParticipant = {
   note?: string;
   /** Round-trip time as this person measures it; null while unknown. */
   pingMs?: number | null;
+  /** Their camera is on. */
+  camera?: boolean;
 };
 
 function pingMeta(ms: number) {
@@ -96,6 +98,7 @@ function Row({ p, label }: { p: VoiceParticipant; label: string }) {
         <div className="truncate text-[13px] font-medium">{label}</div>
         <div className="text-xs text-muted">{p.note ?? (p.micOn ? (isSpeaking(p.level) ? "Konuşuyor" : "Dinliyor") : "Sessizde")}</div>
       </div>
+      {p.camera && <VideoCamera weight="fill" className="size-3.5 shrink-0 text-muted" aria-label="Kamera açık" />}
       <Ping ms={p.pingMs} className="text-muted" />
     </li>
   );

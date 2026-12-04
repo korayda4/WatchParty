@@ -3,13 +3,17 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
+    "voice:assets": "node scripts/sync-voice-assets.mjs",
+    "predev": "node scripts/sync-voice-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-voice-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",

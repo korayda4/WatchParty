@@ -17,6 +17,8 @@ import { useMicMonitor, useTestTone } from "../audio-tests";
 import {
   BUFFER_ORDER,
   BUFFER_PRESETS,
+  CLEANUP_ORDER,
+  CLEANUP_PRESETS,
   CODEC_LABELS,
   PRIORITY_ORDER,
   PRIORITY_PRESETS,
@@ -28,10 +30,12 @@ import {
   type StreamBuffer,
   type StreamPriority,
   type StreamQuality,
+  type VoiceCleanup,
 } from "../media-prefs";
 import { useMediaDevices } from "../use-media-devices";
+import { CameraSettings } from "@/features/camera/components/camera-settings";
 
-type Tab = "audio" | "stream" | "fix";
+type Tab = "audio" | "stream" | "camera" | "fix";
 
 export function SettingsDialog({
   open,
@@ -55,12 +59,21 @@ export function SettingsDialog({
           options={[
             { value: "stream", label: "Yayın" },
             { value: "audio", label: "Ses" },
+            { value: "camera", label: "Kamera" },
             { value: "fix", label: "Sorun giderme" },
           ]}
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {tab === "audio" ? <AudioTab /> : tab === "fix" ? <FixTab onOpenHealth={onOpenHealth} /> : <StreamTab />}
+        {tab === "audio" ? (
+          <AudioTab />
+        ) : tab === "camera" ? (
+          <CameraSettings />
+        ) : tab === "fix" ? (
+          <FixTab onOpenHealth={onOpenHealth} />
+        ) : (
+          <StreamTab />
+        )}
       </div>
     </Dialog>
   );
@@ -84,6 +97,10 @@ function AudioTab() {
   const level = useAudioLevel(state.mic.on ? state.micTrack : null);
   const tone = useTestTone(prefs.speakerId);
   const monitor = useMicMonitor(state.mic.on ? state.micTrack : null, prefs.speakerId);
+  const cleanupHint =
+    prefs.voiceCleanup !== "off" && state.cleanup === "basic"
+      ? "Bu tarayıcıda yapay zekâ temizleme çalışmıyor; tarayıcının kendi gürültü engellemesi kullanılıyor."
+      : CLEANUP_PRESETS[prefs.voiceCleanup].hint;
 
   return (
     <>
@@ -106,14 +123,13 @@ function AudioTab() {
             </Button>
           </div>
         </Field>
-        <Field label="Gürültü engelleme" hint="Klavye, fan gibi arka plan seslerini azaltır.">
-          <div className="flex justify-end">
-            <Switch
-              checked={prefs.noiseSuppression}
-              onCheckedChange={(v) => void media.setProcessing({ noiseSuppression: v })}
-              aria-label="Gürültü engelleme"
-            />
-          </div>
+        <Field label="Ses temizleme" hint={cleanupHint} stacked>
+          <Segmented<VoiceCleanup>
+            aria-label="Ses temizleme"
+            value={prefs.voiceCleanup}
+            onValueChange={(v) => media.setCleanup(v)}
+            options={CLEANUP_ORDER.map((k) => ({ value: k, label: CLEANUP_PRESETS[k].label }))}
+          />
         </Field>
         <Field
           label="Yankı engelleme"

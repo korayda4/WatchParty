@@ -65,10 +65,11 @@ export function Lobby({
   };
 
   return (
-    <div className="flex max-h-full w-full items-center justify-center overflow-y-auto">
-      <div className="grid w-full max-w-3xl items-stretch gap-6 md:grid-cols-2 md:gap-10">
+    // No scroll box of its own: the TV screen scrolls (with safe centring) when this is taller than it.
+    <div className="flex w-full justify-center">
+      <div className="grid w-full max-w-3xl items-stretch gap-4 md:grid-cols-2 md:gap-10">
         {/* Mic check */}
-        <Card padding="lg" className="flex h-full flex-col items-center justify-center gap-5 text-center">
+        <Card padding="none" className="flex h-full flex-col items-center justify-center gap-4 p-4 text-center sm:gap-5 sm:p-6">
           <span className={cn("rounded-md p-1 ring-2 transition-[--tw-ring-color] duration-100", speaking ? "ring-success" : "ring-transparent")}>
             <Avatar name={name || "?"} size="lg" />
           </span>
@@ -95,9 +96,9 @@ export function Lobby({
         </Card>
 
         {/* Form */}
-        <form onSubmit={submit} className="flex flex-col gap-5">
+        <form onSubmit={submit} className="flex flex-col gap-4 sm:gap-5">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
             <p className="mt-1 text-muted">{description}</p>
           </div>
 

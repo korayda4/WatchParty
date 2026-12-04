@@ -72,7 +72,9 @@ export function WatchStage({
   } else if (source.kind === "file") {
     content = <Html5Player url={source.url} hls={source.hls} onReady={watch.onReady} onLocalChange={watch.onLocalChange} />;
   } else if (embed === "blocked") {
-    content = <BlockedEmbed host={displayHost(source.url)} canShare={canShare} onShare={onShare} />;
+    content = (
+      <BlockedEmbed host={displayHost(source.url)} canShare={canShare} onShare={onShare} friendOpened={watch.openedBy === "friend"} />
+    );
   } else {
     content = (
       <>
@@ -158,7 +160,27 @@ function EmptyStage({
   );
 }
 
-function BlockedEmbed({ host, canShare, onShare }: { host: string; canShare: boolean; onShare: () => void }) {
+function BlockedEmbed({
+  host,
+  canShare,
+  onShare,
+  friendOpened,
+}: {
+  host: string;
+  canShare: boolean;
+  onShare: () => void;
+  /** The friend opened this link: they share it, this side only waits (nothing to paste or open). */
+  friendOpened: boolean;
+}) {
+  if (friendOpened) {
+    return (
+      <StageMessage icon={<ShieldSlash />} title={`${host} gömülmeye izin vermiyor`}>
+        <p className="-mt-2 max-w-sm text-[13px] text-white/55">
+          Linki arkadaşın açtı. O sekmesini paylaşınca yayın burada kendiliğinden başlar, senin bir şey yapmana gerek yok.
+        </p>
+      </StageMessage>
+    );
+  }
   return (
     <StageMessage icon={<ShieldSlash />} title={`${host} gömülmeye izin vermiyor`}>
       <p className="-mt-2 max-w-sm text-[13px] text-white/55">

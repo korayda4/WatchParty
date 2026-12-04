@@ -48,5 +48,8 @@ export { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/csr/SignOut";
 export { SpeakerHighIcon as SpeakerHigh } from "@phosphor-icons/react/dist/csr/SpeakerHigh";
 export { SpeakerSlashIcon as SpeakerOff } from "@phosphor-icons/react/dist/csr/SpeakerSlash";
 export { TimerIcon as Timer } from "@phosphor-icons/react/dist/csr/Timer";
+export { VideoCameraIcon as VideoCamera } from "@phosphor-icons/react/dist/csr/VideoCamera";
+export { VideoCameraSlashIcon as VideoCameraSlash } from "@phosphor-icons/react/dist/csr/VideoCameraSlash";
+export { WifiSlashIcon as WifiSlash } from "@phosphor-icons/react/dist/csr/WifiSlash";
 export { XIcon as Close } from "@phosphor-icons/react/dist/csr/X";
 export { YoutubeLogoIcon as YoutubeLogo } from "@phosphor-icons/react/dist/csr/YoutubeLogo";

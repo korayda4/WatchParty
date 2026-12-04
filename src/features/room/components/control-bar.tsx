@@ -15,6 +15,8 @@ import {
   Settings,
   Theater,
   Timer,
+  VideoCamera,
+  VideoCameraSlash,
 } from "@/core/ui/icons";
 
 type Toggle = { on: boolean; onToggle: () => void; disabled?: boolean };
@@ -25,6 +27,8 @@ export type ControlBarProps = {
   /** Leading slot, e.g. the connection indicator in fullscreen. */
   status?: ReactNode;
   mic: Toggle;
+  /** Off by default and quiet when off (no red: a camera being off is normal). */
+  camera?: Toggle & { label?: string };
   screen: Toggle & { supported: boolean };
   onSettings: () => void;
   /** Always-on-top mini window (voice + chat) for watching in another tab. */
@@ -38,7 +42,20 @@ export type ControlBarProps = {
 const OverlayContext = createContext(false);
 
 /** One row of controls; `bar` sits under the player, `overlay` floats over it in fullscreen. */
-export function ControlBar({ variant, info, status, mic, screen, onSettings, pip, playback, theater, fullscreen, chat }: ControlBarProps) {
+export function ControlBar({
+  variant,
+  info,
+  status,
+  mic,
+  camera,
+  screen,
+  onSettings,
+  pip,
+  playback,
+  theater,
+  fullscreen,
+  chat,
+}: ControlBarProps) {
   const overlay = variant === "overlay";
 
   return (
@@ -57,6 +74,16 @@ export function ControlBar({ variant, info, status, mic, screen, onSettings, pip
             <Control label={mic.on ? "Mikrofonu kapat" : "Mikrofonu aç"} danger={!mic.on} onClick={mic.onToggle} disabled={mic.disabled}>
               {mic.on ? <Mic /> : <MicOff />}
             </Control>
+            {camera && (
+              <Control
+                label={camera.label ?? (camera.on ? "Kamerayı kapat" : "Kamerayı aç")}
+                active={camera.on}
+                onClick={camera.onToggle}
+                disabled={camera.disabled}
+              >
+                {camera.on ? <VideoCamera weight="fill" /> : <VideoCameraSlash />}
+              </Control>
+            )}
             {screen.supported && (
               <Control
                 label={screen.on ? "Paylaşımı durdur" : "Ekranı paylaş"}

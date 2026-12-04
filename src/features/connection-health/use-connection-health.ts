@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLatest } from "@/core/hooks/use-latest";
 import type { MediaStats, MessageBus } from "@/core/realtime/contracts";
-import type { HealthReport, RoomMessage } from "@/features/room/protocol";
+import type { CameraReport, HealthReport, RoomMessage } from "@/features/room/protocol";
 import { calm, evaluate, type Health } from "./evaluate";
 
 const SAMPLE_MS = 2000;
@@ -19,9 +19,11 @@ export type HealthState = Health & {
   sharing: "me" | "friend" | null;
   local: HealthReport;
   remote: HealthReport | null;
+  /** When the friend's latest report arrived (ms epoch); null before the first one. */
+  remoteAt: number | null;
 };
 
-const EMPTY_REPORT: HealthReport = { voice: null, screen: null, recentFreezes: 0, cpuStreak: 0, pingMs: null };
+const EMPTY_REPORT: HealthReport = { voice: null, screen: null, recentFreezes: 0, cpuStreak: 0, pingMs: null, camera: null };
 const OFFLINE: HealthState = {
   level: "offline",
   issues: [],
@@ -30,6 +32,7 @@ const OFFLINE: HealthState = {
   sharing: null,
   local: EMPTY_REPORT,
   remote: null,
+  remoteAt: null,
 };
 
 const MEASURING: HealthState = { ...OFFLINE, level: "unknown", headline: "Bağlantı ölçülüyor" };
@@ -67,6 +70,16 @@ function sanitizeStats(x: unknown): MediaStats | null {
   };
 }
 
+function sanitizeCamera(x: unknown): CameraReport | null {
+  if (!x || typeof x !== "object") return null;
+  const c = x as Record<string, unknown>;
+  const o = c.out && typeof c.out === "object" ? (c.out as Record<string, unknown>) : null;
+  return {
+    out: o ? { level: Math.round(n(o.level, 0, 10) ?? 0), paused: o.paused === true, stats: sanitizeStats(o.stats) } : null,
+    in: sanitizeStats(c.in),
+  };
+}
+
 function sanitizeReport(x: unknown): HealthReport | null {
   if (!x || typeof x !== "object") return null;
   const r = x as Record<string, unknown>;
@@ -76,12 +89,15 @@ function sanitizeReport(x: unknown): HealthReport | null {
     recentFreezes: n(r.recentFreezes, 0, 1000) ?? 0,
     cpuStreak: n(r.cpuStreak, 0, 1000) ?? 0,
     pingMs: n(r.pingMs, 0, 60_000),
+    camera: sanitizeCamera(r.camera),
   };
 }
 
 /**
- * Samples the voice and screen sessions every couple of seconds, swaps reports
- * with the friend, and turns both views into one verdict with concrete issues.
+ * Samples the voice, screen and camera sessions every couple of seconds, swaps
+ * reports with the friend, and turns both views into one verdict with concrete
+ * issues. Cameras are reported (each side's ladder reads the other's report) but
+ * never judged: camera trouble can't raise a warning.
  */
 export function useConnectionHealth(opts: {
   bus: MessageBus<RoomMessage>;
@@ -90,6 +106,7 @@ export function useConnectionHealth(opts: {
   sharing: "me" | "friend" | null;
   getVoiceStats: () => Promise<MediaStats | null>;
   getScreenStats: () => Promise<MediaStats | null>;
+  getCameraReport?: () => Promise<CameraReport | null>;
 }): HealthState {
   const latest = useLatest(opts);
   const [state, setState] = useState<HealthState>(OFFLINE);
@@ -99,6 +116,7 @@ export function useConnectionHealth(opts: {
     if (!connected) return;
     let alive = true;
     let remote: HealthReport | null = null;
+    let remoteAt: number | null = null;
     const freezes: number[] = [];
     let cpuStreak = 0;
     let troubleStreak = 0;
@@ -106,13 +124,15 @@ export function useConnectionHealth(opts: {
 
     const off = bus.on("health", (m) => {
       remote = sanitizeReport(m.report);
+      remoteAt = Date.now();
     });
 
     const tick = async () => {
       const o = latest.current;
-      const [voice, screen] = await Promise.all([
+      const [voice, screen, camera] = await Promise.all([
         o.getVoiceStats().catch(() => null),
         o.getScreenStats().catch(() => null),
+        o.getCameraReport?.().catch(() => null) ?? null,
       ]);
       if (!alive) return;
 
@@ -133,13 +153,14 @@ export function useConnectionHealth(opts: {
         recentFreezes: freezes.reduce((a, b) => a + b, 0),
         cpuStreak,
         pingMs: o.pingMs,
+        camera,
       };
       o.bus.send({ t: "health", report: local });
       const raw = evaluate({ connected: true, pingMs: o.pingMs, sharing: o.sharing, local, remote });
       // One bad sample is a blip, not a problem: only a lasting one changes the indicator.
       troubleStreak = raw.level === "fair" || raw.level === "poor" ? troubleStreak + 1 : 0;
       const health = troubleStreak > 0 && troubleStreak < CONFIRM_SAMPLES ? calm(raw) : raw;
-      setState({ ...health, pingMs: o.pingMs, sharing: o.sharing, local, remote });
+      setState({ ...health, pingMs: o.pingMs, sharing: o.sharing, local, remote, remoteAt });
     };
 
     void tick();

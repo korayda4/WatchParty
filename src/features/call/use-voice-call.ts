@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLatest } from "@/core/hooks/use-latest";
 import type { MediaLink, MediaSession, MediaStats, MessageBus } from "@/core/realtime/contracts";
 import type { RoomMessage, RoomRole } from "@/features/room/protocol";
 import type { LocalMedia } from "./local-media";
@@ -26,6 +27,7 @@ export function useVoiceCall(opts: {
   const [remote, setRemote] = useState<MediaStream | null>(null);
   const [remoteMic, setRemoteMic] = useState(false);
   const sessionRef = useRef<MediaSession | null>(null);
+  const micRef = useLatest(mic);
 
   useEffect(() => {
     if (!connected) return;
@@ -54,13 +56,29 @@ export function useVoiceCall(opts: {
       else timer = setTimeout(dial, REDIAL_MS);
     };
 
+    /**
+     * Heard from this friend since they (re)joined. Their first word gets our mute state back:
+     * a friend who rejoined from a new tab never changes our "connected", so the effect below
+     * that announces it on connect wouldn't run again.
+     */
+    let heard = false;
+
     const offs = [
       media.onIncomingCall("voice", (s) => {
         s.answer(local.getState().stream ?? undefined);
         attach(s);
       }),
       local.onTrackReplaced((t) => session?.replaceTrack(t)),
-      bus.on("media-state", (m) => setRemoteMic(!!m.mic)),
+      bus.on("media-state", (m) => {
+        setRemoteMic(!!m.mic);
+        if (heard) return;
+        heard = true;
+        bus.send({ t: "media-state", mic: micRef.current });
+      }),
+      bus.on("peer-left", () => {
+        heard = false;
+        setRemoteMic(false);
+      }),
     ];
 
     if (role === "host") dial();
@@ -73,7 +91,7 @@ export function useVoiceCall(opts: {
       sessionRef.current = null;
       setRemote(null);
     };
-  }, [connected, role, media, bus, local]);
+  }, [connected, role, media, bus, local, micRef]);
 
   // Tell the other side whether we're muted.
   useEffect(() => {

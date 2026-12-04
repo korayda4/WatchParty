@@ -6,7 +6,7 @@ import type { RoomMessage, RoomRole } from "@/features/room/protocol";
 import { mediaPrefs } from "@/features/settings/media-prefs";
 import type { PlaybackState, PlayerController } from "./players/contracts";
 import { parseSource, type VideoSource } from "./source";
-import { watchStorage } from "./watch-storage";
+import { watchStorage, type SourceOwner } from "./watch-storage";
 
 type WatchState = MessageOf<RoomMessage, "watch-state">;
 
@@ -37,6 +37,8 @@ export function useWatchRoom(
   const { roomId, connected, role, latency } = opts;
   const [restored] = useState(() => watchStorage.load(roomId));
   const [source, setSource] = useState<VideoSource | null>(() => (restored ? parseSource(restored.url) : null));
+  const [openedBy, setOpenedBy] = useState<SourceOwner | null>(() => (restored ? (restored.by ?? null) : null));
+  const openedByRef = useRef(openedBy);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [controllable, setControllable] = useState(false);
 
@@ -56,17 +58,25 @@ export function useWatchRoom(
   const persist = useCallback(() => {
     const src = sourceRef.current;
     const st = knownState();
-    if (src) watchStorage.save(roomId, { url: src.url, time: st?.time ?? 0, playing: st?.playing ?? false });
+    if (src)
+      watchStorage.save(roomId, {
+        url: src.url,
+        time: st?.time ?? 0,
+        playing: st?.playing ?? false,
+        by: openedByRef.current ?? undefined,
+      });
     else watchStorage.clear(roomId);
   }, [roomId, knownState]);
 
   const changeSource = useCallback(
-    (next: VideoSource | null) => {
+    (next: VideoSource | null, by: SourceOwner) => {
       sourceRef.current = next;
       desired.current = null;
       pendingApply.current = false;
+      openedByRef.current = next ? by : null;
       setSource(next);
-      if (next) watchStorage.save(roomId, { url: next.url, time: 0, playing: false });
+      setOpenedBy(next ? by : null);
+      if (next) watchStorage.save(roomId, { url: next.url, time: 0, playing: false, by });
       else watchStorage.clear(roomId);
     },
     [roomId],
@@ -108,14 +118,15 @@ export function useWatchRoom(
   // ---- incoming messages ----
   useEffect(() => {
     const offs = [
-      bus.on("source", (m) => changeSource(parseSource(m.url))),
+      // The friend's link opens here too: nobody has to paste it twice.
+      bus.on("source", (m) => changeSource(parseSource(m.url), "friend")),
       bus.on("sync", applySync),
       bus.on("countdown", runCountdown),
       bus.on("watch-state", (m) => {
         const mine = { url: sourceRef.current?.url ?? null, fresh: fresh.current };
         fresh.current = false;
         if (!shouldAdopt(mine, m, role)) return;
-        if (m.url !== mine.url) changeSource(parseSource(m.url!));
+        if (m.url !== mine.url) changeSource(parseSource(m.url!), "friend");
         applySync({ playing: !!m.playing, time: Number(m.time) || 0 });
       }),
     ];
@@ -168,7 +179,7 @@ export function useWatchRoom(
   const open = (input: string) => {
     const next = parseSource(input);
     if (!next) return false;
-    changeSource(next);
+    changeSource(next, "me");
     bus.send({ t: "source", url: next.url });
     return true;
   };
@@ -188,5 +199,5 @@ export function useWatchRoom(
     if (desired.current) applySync(desired.current);
   };
 
-  return { source, countdown, controllable, open, pushSync, startCountdown, resume, onReady, onLocalChange };
+  return { source, openedBy, countdown, controllable, open, pushSync, startCountdown, resume, onReady, onLocalChange };
 }

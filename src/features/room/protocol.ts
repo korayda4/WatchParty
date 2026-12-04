@@ -3,6 +3,14 @@ import type { MediaStats } from "@/core/realtime/contracts";
 /** Fixes for a struggling stream. Each runs on the side that can apply it (see connection-health). */
 export type StreamFix = "restart" | "raise-buffer" | "hardware-codec" | "lower-fps" | "priority-detail" | "lower-quality";
 
+/** Camera part of a health report. Informational for the UI; never raises warnings. */
+export type CameraReport = {
+  /** The camera this side sends: ladder step (0 = best), paused by the network, and how it leaves. */
+  out: { level: number; paused: boolean; stats: MediaStats | null } | null;
+  /** The friend's camera as it arrives on this side. */
+  in: MediaStats | null;
+};
+
 /** What each side periodically reports about its media, so both see the whole picture. */
 export type HealthReport = {
   voice: MediaStats | null;
@@ -13,6 +21,8 @@ export type HealthReport = {
   cpuStreak: number;
   /** Round-trip time as this side measures it (shown next to the person's name). */
   pingMs: number | null;
+  /** Absent in reports from versions without a camera. */
+  camera?: CameraReport | null;
 };
 
 /** App messages exchanged between the two peers once they're in the room. */
@@ -27,6 +37,9 @@ export type RoomMessage =
   // voice + screen share
   | { t: "media-state"; mic: boolean }
   | { t: "screen-end" }
+  // camera: sent on connect (also when off, which tells the friend this version has a camera) and on every change.
+  // `paused`: on, but the network can't carry it right now, so nothing is sent.
+  | { t: "camera-state"; on: boolean; paused: boolean }
   // stream quality
   | { t: "caps"; decode: unknown }
   | { t: "health"; report: unknown }

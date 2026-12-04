@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/core/lib/cn";
 import { Button } from "@/core/ui/button";
-import { ArrowRight, Mic, MicOff } from "@/core/ui/icons";
+import { ArrowRight, Mic, MicOff, VideoCamera, VideoCameraSlash } from "@/core/ui/icons";
 import { VoiceOverlay } from "@/features/call/components/voice-overlay";
 import type { VoiceParticipant } from "@/features/call/components/voice-presence";
 import type { ChatMessage } from "@/features/chat/use-chat";
@@ -22,6 +22,7 @@ export function PipPanel({
   messages,
   onSend,
   mic,
+  camera,
   connected,
 }: {
   pipWindow: Window;
@@ -29,6 +30,7 @@ export function PipPanel({
   messages: ChatMessage[];
   onSend: (text: string) => void;
   mic: { on: boolean; onToggle: () => void; disabled?: boolean };
+  camera?: { on: boolean; onToggle: () => void; disabled?: boolean };
   connected: boolean;
 }) {
   const [text, setText] = useState("");
@@ -70,6 +72,19 @@ export function PipPanel({
         >
           {mic.on ? <Mic /> : <MicOff />}
         </Button>
+        {camera && (
+          <Button
+            type="button"
+            size="icon-lg"
+            variant="secondary"
+            pressed={camera.on}
+            onClick={camera.onToggle}
+            disabled={camera.disabled}
+            aria-label={camera.on ? "Kamerayı kapat" : "Kamerayı aç"}
+          >
+            {camera.on ? <VideoCamera weight="fill" /> : <VideoCameraSlash />}
+          </Button>
+        )}
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}

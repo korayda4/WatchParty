@@ -2,6 +2,7 @@
 
 import { useAnimate, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { cn } from "@/core/lib/cn";
 
 /** A glitch now and then (every 12–25 s), at a random moment, never on a beat. */
 const GLITCH_MIN_MS = 12_000;
@@ -43,10 +44,13 @@ export type TvHandle = {
   switchOut(): Promise<void>;
 };
 
-/** Full-window page with the TV in the middle: home, lobby and the "waiting" screens all live on it. */
+/**
+ * Full-window page with the TV in the middle: home, lobby and the "waiting" screens all live on it.
+ * The padding keeps the TV clear of the notch / home indicator (the page is drawn edge to edge).
+ */
 export function TvPage({ children, corner, ref }: { children: ReactNode; corner?: ReactNode; ref?: Ref<TvHandle> }) {
   return (
-    <main className="flex h-dvh items-center justify-center overflow-hidden">
+    <main className="flex h-dvh items-center justify-center overflow-hidden pt-[calc(env(safe-area-inset-top)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pl-[calc(env(safe-area-inset-left)+0.75rem)]">
       <TvStage ref={ref} corner={corner}>
         {children}
       </TvStage>
@@ -137,23 +141,37 @@ export function TvStage({ children, corner, ref }: { children: ReactNode; corner
 
   return (
     <div ref={scope} className="relative flex size-full items-center justify-center">
-      <div ref={tvRef} className="relative aspect-3/4 w-[90vw] sm:aspect-video sm:w-[min(90vw,calc(80dvh*16/9))]">
+      {/*
+        Phones: the TV takes all the room the safe area leaves, so the lobby fits instead of
+        spilling out of a short 3:4 screen. Wider screens: a 16:9 set.
+      */}
+      <div ref={tvRef} className="relative size-full sm:aspect-video sm:h-auto sm:w-[min(90vw,calc(80dvh*16/9))]">
         {/* Bezel */}
         <div
-          className="absolute inset-0"
+          // Percent corners are tuned for 16:9; the tall phone set uses plain ones so they stay round.
+          className="absolute inset-0 rounded-[14px] sm:rounded-[2.2%/3.9%]"
           style={{
             padding: "1.3%",
-            borderRadius: "2.2% / 3.9%",
             background: "linear-gradient(180deg, #1b1e24 0%, #121418 55%, #0c0e11 100%)",
             boxShadow:
               "inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.04), 0 40px 120px -30px rgb(0 0 0 / 0.9)",
           }}
         >
           {/* Screen: black glass, with the page on it */}
-          <div ref={screenRef} className="relative size-full overflow-hidden bg-[#050607]" style={{ borderRadius: "1.2% / 2.2%" }}>
+          <div ref={screenRef} className="relative size-full overflow-hidden rounded-[10px] bg-[#050607] sm:rounded-[1.2%/2.2%]">
             <div className="absolute inset-0" style={frame ? { transform: `translateX(${frame.jolt}%)` } : undefined}>
-              <div ref={contentRef} className="relative flex size-full items-center justify-center p-[5%]">
-                {corner && <div className="absolute top-[3.5%] left-[2.5%] z-10">{corner}</div>}
+              {/*
+                Too tall for the screen? It scrolls, and "safe" centring keeps the top reachable
+                (plain centring would push it out of reach above the screen edge).
+              */}
+              <div
+                ref={contentRef}
+                className={cn(
+                  "relative flex size-full flex-col items-center justify-center-safe overflow-y-auto overscroll-contain p-[5%]",
+                  corner && "max-sm:pt-14",
+                )}
+              >
+                {corner && <div className="absolute top-3 left-3 z-10 sm:top-[3.5%] sm:left-[2.5%]">{corner}</div>}
                 {children}
               </div>
             </div>

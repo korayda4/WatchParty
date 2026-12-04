@@ -103,7 +103,7 @@ export class PeerRoom implements MessageBus<RoomMessage>, MediaLink, LatencyProb
     peer.on("call", (mc) => {
       if (!this.conn || mc.peer !== this.conn.peer) return mc.close();
       const meta = mc.metadata as { kind?: CallKind; tuning?: unknown } | undefined;
-      const kind: CallKind = meta?.kind === "screen" ? "screen" : "voice";
+      const kind: CallKind = meta?.kind === "screen" || meta?.kind === "camera" ? meta.kind : "voice";
       this.deliverCall(kind, wrapMediaConnection(mc, sanitizeTuning(meta?.tuning)));
     });
     peer.on("error", (err) => {

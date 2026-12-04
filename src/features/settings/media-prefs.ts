@@ -6,6 +6,7 @@ export type StreamQuality = "max" | "1080p60" | "1080p" | "720p";
 export type StreamBuffer = "low" | "balanced" | "smooth";
 export type StreamPriority = "stable" | "balanced" | "detail" | "motion";
 export type CodecPreference = "auto" | VideoCodec;
+export type VoiceCleanup = "off" | "standard" | "strong";
 
 export type MediaPrefs = {
   v: number;
@@ -13,7 +14,8 @@ export type MediaPrefs = {
   micId: string;
   speakerId: string;
   micOn: boolean;
-  noiseSuppression: boolean;
+  /** AI cleanup of your outgoing voice (features/call/voice-processing). */
+  voiceCleanup: VoiceCleanup;
   echoCancellation: boolean;
   // volumes 0..1
   voiceVolume: number;
@@ -32,6 +34,10 @@ export type MediaPrefs = {
   autoFix: boolean;
   /** Lower the shared film's sound while someone in the voice chat talks. */
   duckWhileTalking: boolean;
+  // camera ("" = system default / front camera)
+  camId: string;
+  /** Camera was on when the page went away; only a reload back into the same room turns it on again. */
+  camOn: boolean;
 };
 
 const PREFS_VERSION = 3;
@@ -43,7 +49,7 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
     micId: "",
     speakerId: "",
     micOn: true,
-    noiseSuppression: true,
+    voiceCleanup: "standard",
     echoCancellation: true,
     voiceVolume: 1,
     screenVolume: 1,
@@ -55,6 +61,8 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
     syncTolerance: 1,
     autoFix: true,
     duckWhileTalking: true,
+    camId: "",
+    camOn: false,
   },
   (saved) => {
     const v = saved.v ?? 1;
@@ -205,6 +213,20 @@ export const BUFFER_PRESETS: Record<StreamBuffer, { ms: number; label: string; h
 };
 
 export const BUFFER_ORDER: StreamBuffer[] = ["low", "balanced", "smooth"];
+
+export const CLEANUP_PRESETS: Record<VoiceCleanup, { label: string; hint: string }> = {
+  off: { label: "Kapalı", hint: "Sesin işlenmeden gider. Yankı engelleme yine çalışır." },
+  standard: {
+    label: "Standart",
+    hint: "Önerilen. Yapay zekâ fan, klima, klavye ve sokak sesini temizler; sesin doğal kalır.",
+  },
+  strong: {
+    label: "Güçlü",
+    hint: "Standart'a ek olarak konuşmadığın anlarda mikrofonu yumuşakça kısar. Çok gürültülü ortamlar için.",
+  },
+};
+
+export const CLEANUP_ORDER: VoiceCleanup[] = ["off", "standard", "strong"];
 
 /** Screen-share audio: stereo Opus at near-transparent quality. */
 export const SCREEN_AUDIO_KBPS = 256;

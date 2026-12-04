@@ -60,6 +60,9 @@ export function wrapMediaConnection(mc: MediaConnection, requestedTuning: SdpTun
           enc.priority = q.priority;
           enc.networkPriority = q.priority;
         }
+        // Only sessions that ask for these (the camera) touch them; the screen share never sets them.
+        if (q.scaleResolutionDownBy !== undefined) enc.scaleResolutionDownBy = Math.max(1, q.scaleResolutionDownBy);
+        if (q.active !== undefined) enc.active = q.active;
       } else {
         if (q.audioMaxKbps) enc.maxBitrate = q.audioMaxKbps * 1000;
         enc.priority = "high";

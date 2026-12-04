@@ -7,7 +7,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#101216", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = {
+  themeColor: "#101216",
+  width: "device-width",
+  initialScale: 1,
+  // Draw edge to edge; pages pad themselves with env(safe-area-inset-*) (see the `safe-area` utility).
+  viewportFit: "cover",
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -21,8 +21,8 @@ export interface LatencyProbe {
   subscribeLatency(listener: () => void): () => void;
 }
 
-/** Separate media channels: the voice call and a screen share. */
-export type CallKind = "voice" | "screen";
+/** Separate media channels: the voice call, a screen share and a camera (one session per direction). */
+export type CallKind = "voice" | "screen" | "camera";
 
 export type CallOptions = { sdp?: SdpTuning };
 
@@ -38,6 +38,13 @@ export type SendQuality = {
   /** Relative share of bandwidth vs. other streams. */
   priority?: "very-low" | "low" | "medium" | "high";
   audioMaxKbps?: number;
+  /**
+   * Send the video downscaled by this factor (≥ 1), without renegotiating.
+   * Left untouched when omitted.
+   */
+  scaleResolutionDownBy?: number;
+  /** false stops sending video entirely (the track stays live); left untouched when omitted. */
+  active?: boolean;
 };
 
 export type QualityLimitation = "none" | "cpu" | "bandwidth" | "other";

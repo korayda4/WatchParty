@@ -19,6 +19,11 @@ import { useLocalMedia } from "@/features/call/local-media-context";
 import { useAudioLevel } from "@/features/call/use-audio-level";
 import { useTalking } from "@/features/call/use-talking";
 import { useVoiceCall } from "@/features/call/use-voice-call";
+import { LocalCameraProvider, useLocalCameraOwner } from "@/features/camera/camera-context";
+import { CameraFloating } from "@/features/camera/components/camera-floating";
+import { CameraSection, CameraSplitter, useCameraSidebarLayout } from "@/features/camera/components/camera-sidebar";
+import { useCameraAdaptation, useCameraLink } from "@/features/camera/use-camera-link";
+import { useCameraTiles } from "@/features/camera/use-camera-tiles";
 import { ChatPanel } from "@/features/chat/components/chat-panel";
 import { FloatingMessages } from "@/features/chat/components/floating-messages";
 import { useChat } from "@/features/chat/use-chat";
@@ -69,6 +74,9 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const screen = useScreenShare(link, bus, connected);
   const watch = useWatchRoom(bus, { roomId, connected, role, latency: latencyProbe });
   const sharing = screen.localShare ? "me" : screen.remoteShare ? "friend" : null;
+  // Off by default; back on only when this reload resumes the room it was on in.
+  const camera = useLocalCameraOwner(resumed);
+  const cam = useCameraLink({ media: link, bus, camera, connected, sharing });
 
   // ---- stream health: measure, explain, fix ----
   const health = useConnectionHealth({
@@ -78,15 +86,20 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
     sharing,
     getVoiceStats: voice.getStats,
     getScreenStats: screen.getStats,
+    getCameraReport: cam.getReport,
   });
+  // Cameras rank below the stream and the voice: each sample, the camera ladder gives way first…
+  useCameraAdaptation(cam.adapt, health);
   const { applyFix, canRunHere } = useStreamFixes({ bus, sharing, adjustShare: screen.adjust });
-  useAutoFix({ health, enabled: prefs.autoFix, applyFix });
+  // …and screen-share fixes wait while a competing camera can still step down.
+  useAutoFix({ health, enabled: prefs.autoFix, applyFix, cameraYield: cam.yieldFirst });
   const [healthOpen, setHealthOpen] = useState(false);
 
   // ---- layout modes ----
   const stageRef = useRef<HTMLDivElement>(null);
   const fs = useFullscreen(stageRef);
   const wide = useMediaQuery("(min-width: 1024px)", true);
+  const smUp = useMediaQuery("(min-width: 640px)", true);
   const [theater, setTheater] = useState(false);
   const immersive = theater || fs.isFullscreen || !wide;
   const { idle, handlers: idleHandlers } = useIdle(2500);
@@ -147,7 +160,13 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const localLevel = useAudioLevel(localState.mic.on ? localState.micTrack : null);
   const remoteLevel = useAudioLevel(voice.remote?.getAudioTracks()[0]);
   // Each person's ping as they measure it (the friend reports theirs with the health samples).
-  const me: VoiceParticipant = { name: myName, micOn: localState.mic.on, level: localLevel, pingMs: connected ? latencyMs : null };
+  const me: VoiceParticipant = {
+    name: myName,
+    micOn: localState.mic.on,
+    level: localLevel,
+    pingMs: connected ? latencyMs : null,
+    camera: cam.local.on,
+  };
   const friend: VoiceParticipant | null = connected
     ? {
         name: friendName,
@@ -155,8 +174,31 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
         level: remoteLevel,
         note: voice.remote ? undefined : "Ses bağlanıyor",
         pingMs: health.remote?.pingMs ?? latencyMs,
+        camera: cam.friend.on,
       }
     : null;
+
+  // ---- cameras: a "Görüntü" section in the sidebar, floating tiles over the stage otherwise ----
+  const camTiles = useCameraTiles({
+    local: cam.local,
+    friend: cam.friend,
+    sendPaused: cam.sendPaused,
+    myName,
+    friendName,
+    connected,
+  });
+  const asideRef = useRef<HTMLElement>(null);
+  const voicePanelRef = useRef<HTMLDivElement>(null);
+  const camLayout = useCameraSidebarLayout({ asideRef, voiceRef: voicePanelRef, shapes: camTiles.shapes, enabled: !immersive });
+  const cameraSupported = typeof navigator.mediaDevices?.getUserMedia === "function";
+  const cameraControl = cameraSupported
+    ? {
+        on: cam.local.on,
+        onToggle: () => void cam.toggle(),
+        disabled: cam.local.busy,
+        label: cam.local.permission === "denied" && !cam.local.on ? "Kamera engellendi: izin vermek için tıkla" : undefined,
+      }
+    : undefined;
   // Own voice only counts with echo cancellation on: without it the mic also hears the film and would keep it lowered.
   const talking = useTalking([prefs.echoCancellation ? localLevel : 0, voice.remoteMic ? remoteLevel : 0]);
   const emptySlot =
@@ -172,6 +214,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   // ---- controls ----
   const controls: Omit<ControlBarProps, "variant"> = {
     mic: { on: localState.mic.on, onToggle: () => void local.setMic(!localState.mic.on), disabled: localState.mic.busy },
+    camera: cameraControl,
     screen: {
       on: !!screen.localShare,
       onToggle: () => (screen.localShare ? screen.stop() : void screen.start()),
@@ -190,7 +233,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   };
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="safe-area flex h-dvh flex-col overflow-hidden">
       {/* Opens from black: the end of the TV zoom from the lobby. */}
       <div aria-hidden className="room-curtain" />
       {/* Header */}
@@ -272,9 +315,35 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
             )}
 
             {/* Discord-style "who's talking" in the corner of the picture, always there. */}
-            <VoiceOverlay people={friend ? [friend, me] : [me]} className="pointer-events-none absolute top-3 left-3 z-5" />
+            {/* On a narrow fullscreen it steps below the controls while they show (like the cameras). */}
+            <VoiceOverlay
+              people={friend ? [friend, me] : [me]}
+              className={cn(
+                "pointer-events-none absolute left-3 z-5 transition-[top] duration-300 ease-out",
+                fs.isFullscreen && !smUp && !hideChrome ? "top-17" : "top-3",
+              )}
+            />
             {/* New messages from the friend float in for ten seconds each, over whatever is playing. */}
             <FloatingMessages messages={incoming} onOpen={openChat} className="absolute right-3 bottom-16 z-5" />
+            {/*
+              Cameras float top right, beside an open chat. Fullscreen: in the corner itself; on a narrow
+              screen they step below the controls while those show. Otherwise under the link box / health chip.
+            */}
+            {immersive && (
+              <CameraFloating
+                tiles={camTiles.tiles}
+                shapes={camTiles.shapes}
+                onAspect={camTiles.onAspect}
+                top={
+                  fs.isFullscreen
+                    ? `calc(${!smUp && !hideChrome ? "4.25rem" : "0.75rem"} + env(safe-area-inset-top))`
+                    : "3.25rem"
+                }
+                right={`calc(${drawerOpen && smUp ? "21.5rem" : "0.75rem"} + ${fs.isFullscreen ? "env(safe-area-inset-right)" : "0px"})`}
+                maxColumn={drawerOpen && !smUp ? 0.38 : 0.6}
+                className="z-5"
+              />
+            )}
 
             {fs.isFullscreen && (
               <div
@@ -314,9 +383,18 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
 
         {/* Sidebar */}
         {!immersive && (
-          <aside className="flex w-[340px] shrink-0 flex-col gap-3 py-4 pr-4">
-            <VoicePanel me={me} friend={friend} emptySlot={emptySlot} />
-            <ChatPanel messages={chat.messages} onSend={chat.send} disabled={!connected} className="flex-1" />
+          <aside ref={asideRef} className="flex w-[340px] shrink-0 flex-col py-4 pr-4">
+            {/* Ses */}
+            <div ref={voicePanelRef} className="shrink-0">
+              <VoicePanel me={me} friend={friend} emptySlot={emptySlot} />
+            </div>
+            {/* Görüntü: only while a camera is on; height follows the pictures, resizable against the chat. */}
+            <CameraSection layout={camLayout} tiles={camTiles.tiles} onAspect={camTiles.onAspect} />
+            {/* Mesaj: the rest. */}
+            <div className="relative mt-3 flex min-h-28 flex-1 flex-col">
+              <CameraSplitter layout={camLayout} className="absolute inset-x-0 -top-3 h-3" />
+              <ChatPanel messages={chat.messages} onSend={chat.send} disabled={!connected} className="flex-1" />
+            </div>
           </aside>
         )}
       </div>
@@ -330,6 +408,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
           messages={chat.messages}
           onSend={chat.send}
           mic={controls.mic}
+          camera={cameraControl}
           connected={connected}
         />
       )}
@@ -342,14 +421,17 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
         applyFix={(fix) => applyFix(fix)}
         canRunHere={canRunHere}
       />
-      <SettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onOpenHealth={() => {
-          setSettingsOpen(false);
-          setHealthOpen(true);
-        }}
-      />
+      {/* The settings' camera tab reaches the room's camera through context (the lobby has none). */}
+      <LocalCameraProvider value={camera}>
+        <SettingsDialog
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          onOpenHealth={() => {
+            setSettingsOpen(false);
+            setHealthOpen(true);
+          }}
+        />
+      </LocalCameraProvider>
       <Toaster />
     </div>
   );

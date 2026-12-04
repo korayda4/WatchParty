@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/core/lib/cn";
 import { Accordion } from "@/core/ui/accordion";
 import { Dialog } from "@/core/ui/dialog";
-import { Check, Link, Mic, Play, Settings } from "@/core/ui/icons";
+import { Check, Link, Mic, Play, Settings, VideoCamera } from "@/core/ui/icons";
 
 /** Miniature app window used as a simple "screenshot". */
 function Shot({ children, className }: { children: ReactNode; className?: string }) {
@@ -111,6 +111,27 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 Ali katılmak istiyor
                 <span className="ml-auto text-muted">Kabul et</span>
               </div>
+            </Shot>
+          }
+        />
+        <Step
+          {...bind("camera")}
+          title="Kamerayı aç"
+          text="Alttaki kamera düğmesiyle kameranı aç. Görüntüler sesli sohbetin altında çıkar, aradaki çizgiyi sürükleyerek büyütebilirsin. İnternet zorlanırsa önce kamera kısılır, gerekirse durur: film ve ses hep önce gelir."
+          shot={
+            <Shot>
+              <div className="flex items-center gap-2 rounded-md bg-white/6 px-2.5 py-2 text-[11px] text-fg">
+                <Mic className="size-4 text-muted" /> Sesli sohbet
+              </div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <div className="flex aspect-video items-center justify-center rounded-md bg-black text-white/40">
+                  <VideoCamera className="size-5" />
+                </div>
+                <div className="flex aspect-video items-center justify-center rounded-md bg-black text-white/40">
+                  <VideoCamera className="size-5" />
+                </div>
+              </div>
+              <div className="mx-auto mt-1.5 h-1 w-8 rounded-full bg-white/15" />
             </Shot>
           }
         />

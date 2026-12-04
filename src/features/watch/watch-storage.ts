@@ -1,5 +1,8 @@
+/** Who put the current video on: you, or your friend (whose link you got automatically). */
+export type SourceOwner = "me" | "friend";
+
 /** Last known playback per room, so a reload resumes where you were. */
-export type SavedPlayback = { url: string; time: number; playing: boolean; savedAt: number };
+export type SavedPlayback = { url: string; time: number; playing: boolean; savedAt: number; by?: SourceOwner };
 
 const key = (roomId: string) => `wf:room:${roomId}:watch`;
 
