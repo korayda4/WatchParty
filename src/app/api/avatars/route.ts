@@ -58,6 +58,8 @@ function readPhotos() {
 export function GET(req: NextRequest) {
   const name = fold((req.nextUrl.searchParams.get("n") ?? "").slice(0, MAX_NAME));
   const photo = name ? (readPhotos().find(([key]) => name.includes(key))?.[1] ?? null) : null;
-  // Same answer for the same name: let browsers and the CDN keep it for a day.
-  return Response.json({ photo }, { headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" } });
+  // A photo is kept for a day. "No photo" is never kept: it may only mean the list was
+  // empty when asked (variable added later), and must not hide the photo once it is there.
+  const cache = photo ? "public, max-age=86400, s-maxage=86400" : "no-store";
+  return Response.json({ photo }, { headers: { "Cache-Control": cache } });
 }

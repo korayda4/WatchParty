@@ -35,7 +35,8 @@ const listeners = new Set<() => void>();
 function ask(folded: string) {
   if (answers.has(folded) || asking.has(folded)) return;
   asking.add(folded);
-  fetch(`/api/avatars?n=${encodeURIComponent(folded)}`)
+  // v=2: browsers that stored an old "no photo" answer for a day ask afresh.
+  fetch(`/api/avatars?n=${encodeURIComponent(folded)}&v=2`)
     .then((r) => (r.ok ? r.json() : null))
     .then((data: { photo?: unknown } | null) => {
       const photo = data?.photo;
