@@ -10,6 +10,7 @@ import {
   Mic,
   MicOff,
   PictureInPicture,
+  Queue,
   Resync,
   ScreenShare,
   Settings,
@@ -34,6 +35,8 @@ export type ControlBarProps = {
   /** Always-on-top mini window (voice + chat) for watching in another tab. */
   pip?: Toggle;
   playback?: { canSync: boolean; onSync: () => void; onCountdown: () => void };
+  /** Opens the shared "up next" list; `count` links are waiting. */
+  queue?: { count: number; onOpen: () => void };
   theater?: Toggle;
   fullscreen: Toggle;
   chat?: Toggle & { unread: number };
@@ -52,6 +55,7 @@ export function ControlBar({
   onSettings,
   pip,
   playback,
+  queue,
   theater,
   fullscreen,
   chat,
@@ -104,16 +108,30 @@ export function ControlBar({
             )}
           </Group>
 
-          {playback && (
+          {(queue || playback) && (
             <Group>
-              {playback.canSync && (
+              {queue && (
+                <span className="relative">
+                  <Control label={queue.count ? `Sıra (${queue.count} video)` : "Sıra"} onClick={queue.onOpen}>
+                    <Queue />
+                  </Control>
+                  {queue.count > 0 && (
+                    <span className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-sm bg-fg px-1 text-[10px] font-semibold text-bg tabular-nums">
+                      {queue.count > 9 ? "9+" : queue.count}
+                    </span>
+                  )}
+                </span>
+              )}
+              {playback?.canSync && (
                 <Control label="Arkadaşını senin konumuna getir" onClick={playback.onSync}>
                   <Resync />
                 </Control>
               )}
-              <Control label="İkinizde 3-2-1 say" onClick={playback.onCountdown}>
-                <Timer />
-              </Control>
+              {playback && (
+                <Control label="İkinizde 3-2-1 say" onClick={playback.onCountdown}>
+                  <Timer />
+                </Control>
+              )}
             </Group>
           )}
 

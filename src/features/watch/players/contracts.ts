@@ -14,4 +14,6 @@ export type PlayerProps = {
   onReady: (controller: PlayerController | null) => void;
   /** Called when the *local user* plays, pauses or seeks. */
   onLocalChange: (state: PlaybackState) => void;
+  /** The video played to its end (drives the queue). */
+  onEnded?: () => void;
 };

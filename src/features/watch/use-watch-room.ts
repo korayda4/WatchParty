@@ -194,10 +194,13 @@ export function useWatchRoom(
     runCountdown();
   };
 
+  /** Whether `url` is still what's on the stage (an old player's late "ended" must not move the queue on). */
+  const isCurrent = (url: string) => sourceRef.current?.url === url;
+
   /** Re-apply the intended playback (e.g. after a click unlocks autoplay post-reload). */
   const resume = () => {
     if (desired.current) applySync(desired.current);
   };
 
-  return { source, openedBy, countdown, controllable, open, pushSync, startCountdown, resume, onReady, onLocalChange };
+  return { source, openedBy, countdown, controllable, open, isCurrent, pushSync, startCountdown, resume, onReady, onLocalChange };
 }

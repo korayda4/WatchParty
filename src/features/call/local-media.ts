@@ -39,7 +39,7 @@ const initialDevice: DeviceState = { on: false, permission: "unknown", busy: fal
 /** How long opening the mic waits for the cleanup to finish loading before going ahead without it. */
 const PREPARE_WAIT_MS = 1500;
 
-const cleanupLevel = (): VoiceCleanup => mediaPrefs.get().voiceCleanup ?? "standard";
+const cleanupLevel = (): VoiceCleanup => mediaPrefs.get().voiceCleanup ?? "off";
 
 /**
  * Echo cancellation mode. `true` in Chrome only cancels audio that arrived over

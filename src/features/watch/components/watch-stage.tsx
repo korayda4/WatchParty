@@ -1,6 +1,6 @@
 "use client";
 
-import { ScreenShare, ShieldSlash, Spinner } from "@/core/ui/icons";
+import { Queue, ScreenShare, ShieldSlash, SkipForward, Spinner } from "@/core/ui/icons";
 import { useEffect, useRef } from "react";
 import { Button } from "@/core/ui/button";
 import { LocalShareView } from "@/features/screen-share/components/local-share-view";
@@ -30,6 +30,11 @@ export function WatchStage({
   outgoing,
   talking,
   onOpen,
+  onQueue,
+  queueCount = 0,
+  onPlayNext,
+  onShowQueue,
+  onEnded,
   floatingLink,
   shareDisabled,
 }: {
@@ -46,6 +51,14 @@ export function WatchStage({
   talking?: boolean;
   /** Open a pasted link; the same box sits in the empty stage and floats over a playing video. */
   onOpen: (input: string) => boolean;
+  /** Add a pasted link to the queue instead of opening it. */
+  onQueue?: (input: string) => boolean;
+  /** Links waiting in the queue; the empty stage offers to start them. */
+  queueCount?: number;
+  onPlayNext?: () => void;
+  onShowQueue?: () => void;
+  /** The opened video played to its end; gets the link that ended. */
+  onEnded?: (url: string) => void;
   /** Reveal the link box over a playing video while the pointer is on the stage. */
   floatingLink?: boolean;
   /** Sharing needs the friend to be connected. */
@@ -66,11 +79,39 @@ export function WatchStage({
       <LocalShareView stream={localShare} onStop={onStopShare} outgoing={outgoing} controlsHidden={controlsHidden} />
     );
   } else if (!source) {
-    content = <EmptyStage canShare={canShare} shareDisabled={shareDisabled} onShare={onShare} onOpen={onOpen} />;
+    content = (
+      <EmptyStage
+        canShare={canShare}
+        shareDisabled={shareDisabled}
+        onShare={onShare}
+        onOpen={onOpen}
+        onQueue={onQueue}
+        queueCount={queueCount}
+        onPlayNext={onPlayNext}
+        onShowQueue={onShowQueue}
+      />
+    );
   } else if (source.kind === "youtube") {
-    content = <YouTubePlayer videoId={source.videoId} onReady={watch.onReady} onLocalChange={watch.onLocalChange} />;
+    const url = source.url;
+    content = (
+      <YouTubePlayer
+        videoId={source.videoId}
+        onReady={watch.onReady}
+        onLocalChange={watch.onLocalChange}
+        onEnded={() => onEnded?.(url)}
+      />
+    );
   } else if (source.kind === "file") {
-    content = <Html5Player url={source.url} hls={source.hls} onReady={watch.onReady} onLocalChange={watch.onLocalChange} />;
+    const url = source.url;
+    content = (
+      <Html5Player
+        url={url}
+        hls={source.hls}
+        onReady={watch.onReady}
+        onLocalChange={watch.onLocalChange}
+        onEnded={() => onEnded?.(url)}
+      />
+    );
   } else if (embed === "blocked") {
     content = (
       <BlockedEmbed host={displayHost(source.url)} canShare={canShare} onShare={onShare} friendOpened={watch.openedBy === "friend"} />
@@ -93,8 +134,8 @@ export function WatchStage({
       {content}
       {source && !remoteShare && !localShare && floatingLink && (
         <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-4">
-          <div className="pointer-events-none w-full max-w-md opacity-0 transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/stage:pointer-events-auto group-hover/stage:opacity-100">
-            <LinkBar onOpen={onOpen} className="h-9 shadow-float" />
+          <div className="pointer-events-none w-full max-w-lg opacity-0 transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/stage:pointer-events-auto group-hover/stage:opacity-100">
+            <LinkBar onOpen={onOpen} onQueue={onQueue} className="h-9 shadow-float" />
           </div>
         </div>
       )}
@@ -126,18 +167,46 @@ function EmptyStage({
   shareDisabled,
   onShare,
   onOpen,
+  onQueue,
+  queueCount,
+  onPlayNext,
+  onShowQueue,
 }: {
   canShare: boolean;
   shareDisabled?: boolean;
   onShare: () => void;
   onOpen: (input: string) => boolean;
+  onQueue?: (input: string) => boolean;
+  queueCount: number;
+  onPlayNext?: () => void;
+  onShowQueue?: () => void;
 }) {
   return (
     <div className="flex size-full flex-col items-center gap-4 overflow-y-auto px-6 pt-[12%] pb-6 text-center">
       <div className="w-full max-w-lg">
         <h2 className="mb-1.5 text-lg font-semibold text-white">Ne izliyoruz?</h2>
         <p className="mb-4 text-[13px] text-white/50">YouTube ve .mp4 / .m3u8 linkleri ikinizde senkron oynar.</p>
-        <LinkBar onOpen={onOpen} className="h-11" />
+        <LinkBar onOpen={onOpen} onQueue={onQueue} className="h-11" />
+        {queueCount > 0 && (
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md bg-white/6 py-1.5 pr-1.5 pl-3 text-left text-[13px] text-white/70">
+            <span className="flex min-w-0 items-center gap-2">
+              <Queue className="size-4 shrink-0 text-white/50" />
+              <span className="truncate">Sırada {queueCount} video var</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {onShowQueue && (
+                <Button variant="ghost" size="sm" onClick={onShowQueue} className="text-white/70 hover:bg-white/10 hover:text-white">
+                  Sırayı gör
+                </Button>
+              )}
+              {onPlayNext && (
+                <Button variant="primary" size="sm" onClick={onPlayNext}>
+                  <SkipForward weight="fill" /> Başlat
+                </Button>
+              )}
+            </span>
+          </div>
+        )}
       </div>
       {canShare && (
         <>

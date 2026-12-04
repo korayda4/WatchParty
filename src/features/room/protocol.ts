@@ -34,6 +34,8 @@ export type RoomMessage =
   | { t: "sync"; playing: boolean; time: number }
   | { t: "watch-state"; url: string | null; playing: boolean; time: number; fresh: boolean }
   | { t: "countdown" }
+  // watch queue: the whole list on every change. `rev` orders changes; on a tie the host's list wins.
+  | { t: "queue"; items: unknown; rev: number; host: boolean }
   // voice + screen share
   | { t: "media-state"; mic: boolean }
   | { t: "screen-end" }

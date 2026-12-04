@@ -40,7 +40,7 @@ export type MediaPrefs = {
   camOn: boolean;
 };
 
-const PREFS_VERSION = 3;
+const PREFS_VERSION = 4;
 
 export const mediaPrefs = createPersistedStore<MediaPrefs>(
   "wf:media-prefs",
@@ -49,8 +49,9 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
     micId: "",
     speakerId: "",
     micOn: true,
-    voiceCleanup: "standard",
-    echoCancellation: true,
+    // Both off by default: the voice goes out untouched unless you turn processing on yourself.
+    voiceCleanup: "off",
+    echoCancellation: false,
     voiceVolume: 1,
     screenVolume: 1,
     streamQuality: "max",
@@ -75,10 +76,13 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
       delete next.camOn;
       next.streamQuality = "max";
     }
-    // v3: shares run at a fixed rate and resolution by default, and echo cancellation now
-    // covers the film as well, so it is safe (and needed) to have it on again.
-    next.streamPriority = "stable";
-    next.echoCancellation = true;
+    if (v < 3) {
+      // v3: shares run at a fixed rate and resolution by default.
+      next.streamPriority = "stable";
+    }
+    // v4: voice cleanup and echo cancellation start off for everyone (v3 had forced echo cancellation on).
+    next.voiceCleanup = "off";
+    next.echoCancellation = false;
     next.v = PREFS_VERSION;
     return next as Partial<MediaPrefs>;
   },
@@ -215,10 +219,10 @@ export const BUFFER_PRESETS: Record<StreamBuffer, { ms: number; label: string; h
 export const BUFFER_ORDER: StreamBuffer[] = ["low", "balanced", "smooth"];
 
 export const CLEANUP_PRESETS: Record<VoiceCleanup, { label: string; hint: string }> = {
-  off: { label: "Kapalı", hint: "Sesin işlenmeden gider. Yankı engelleme yine çalışır." },
+  off: { label: "Kapalı", hint: "Varsayılan. Sesin işlenmeden gider." },
   standard: {
     label: "Standart",
-    hint: "Önerilen. Yapay zekâ fan, klima, klavye ve sokak sesini temizler; sesin doğal kalır.",
+    hint: "Yapay zekâ fan, klima, klavye ve sokak sesini temizler; sesin doğal kalır.",
   },
   strong: {
     label: "Güçlü",

@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## Yayınlanmadı
+
+### Sıra
+- Ortak izleme sırası: ikiniz de aynı listeyi görür, sürükleyerek (ya da ok tuşlarıyla) sıralarsınız. Kontrol çubuğundaki sıra düğmesi listeyi açar; şimdi oynat, çıkar, temizle.
+- YouTube ya da video dosyası bitince sıradaki kendiliğinden başlar. Sıra sayfa yenilenince kaybolmaz.
+- Sohbete atılan https linklerinin altında "Aç" (direkt yayına) ve bir şey oynarken "Sıraya ekle". Linkler tıklanabilir.
+- Link kutusunda (boş ekran ve video üstü) "Sıraya ekle" düğmesi. Boş ekranda sıradakiler varsa "Başlat".
+- YouTube videolarının başlığı ve küçük resmi sırada ve oynatıcının altında görünür.
+
+### Ses
+- Ses temizleme ve yankı engelleme varsayılan kapalı; eski ayarlar da bir kereliğine kapatılır.
+
 ## 0.3.0 (2026-12-04)
 
 ### Kamera

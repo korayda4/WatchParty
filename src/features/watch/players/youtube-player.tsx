@@ -36,6 +36,7 @@ declare global {
   }
 }
 
+const ENDED = 0;
 const PLAYING = 1;
 const PAUSED = 2;
 
@@ -51,9 +52,9 @@ function loadYouTubeApi() {
   return apiPromise;
 }
 
-export function YouTubePlayer({ videoId, onReady, onLocalChange }: PlayerProps & { videoId: string }) {
+export function YouTubePlayer({ videoId, onReady, onLocalChange, onEnded }: PlayerProps & { videoId: string }) {
   const host = useRef<HTMLDivElement>(null);
-  const cb = useLatest({ onReady, onLocalChange });
+  const cb = useLatest({ onReady, onLocalChange, onEnded });
 
   useEffect(() => {
     let player: YTPlayer | null = null;
@@ -94,6 +95,7 @@ export function YouTubePlayer({ videoId, onReady, onLocalChange }: PlayerProps &
           },
           onStateChange: (e) => {
             if (e.data === PLAYING || e.data === PAUSED) emit();
+            else if (e.data === ENDED) cb.current.onEnded?.();
           },
         },
       });

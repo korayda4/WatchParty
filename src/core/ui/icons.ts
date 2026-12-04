@@ -23,6 +23,7 @@ export { ArrowsClockwiseIcon as Resync } from "@phosphor-icons/react/dist/csr/Ar
 export { ChatCircleIcon as Chat } from "@phosphor-icons/react/dist/csr/ChatCircle";
 export { CheckIcon as Check } from "@phosphor-icons/react/dist/csr/Check";
 export { CircleNotchIcon as Spinner } from "@phosphor-icons/react/dist/csr/CircleNotch";
+export { DotsSixVerticalIcon as DragHandle } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 export { CornersInIcon as ExitFullscreen } from "@phosphor-icons/react/dist/csr/CornersIn";
 export { CornersOutIcon as Fullscreen } from "@phosphor-icons/react/dist/csr/CornersOut";
 export { EyeIcon as Eye } from "@phosphor-icons/react/dist/csr/Eye";
@@ -33,6 +34,7 @@ export { GithubLogoIcon as GithubLogo } from "@phosphor-icons/react/dist/csr/Git
 export { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
 export { HeadphonesIcon as Headphones } from "@phosphor-icons/react/dist/csr/Headphones";
 export { LinkSimpleIcon as Link } from "@phosphor-icons/react/dist/csr/LinkSimple";
+export { ListPlusIcon as QueueAdd } from "@phosphor-icons/react/dist/csr/ListPlus";
 export { MicrophoneIcon as Mic } from "@phosphor-icons/react/dist/csr/Microphone";
 export { MicrophoneSlashIcon as MicOff } from "@phosphor-icons/react/dist/csr/MicrophoneSlash";
 export { MonitorArrowUpIcon as ScreenShare } from "@phosphor-icons/react/dist/csr/MonitorArrowUp";
@@ -40,11 +42,13 @@ export { PictureInPictureIcon as PictureInPicture } from "@phosphor-icons/react/
 export { PlayIcon as Play } from "@phosphor-icons/react/dist/csr/Play";
 export { PopcornIcon as Popcorn } from "@phosphor-icons/react/dist/csr/Popcorn";
 export { QuestionMarkIcon as Question } from "@phosphor-icons/react/dist/csr/QuestionMark";
+export { QueueIcon as Queue } from "@phosphor-icons/react/dist/csr/Queue";
 export { RectangleIcon as Theater } from "@phosphor-icons/react/dist/csr/Rectangle";
 export { ShieldCheckIcon as ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 export { ShieldSlashIcon as ShieldSlash } from "@phosphor-icons/react/dist/csr/ShieldSlash";
 export { ShieldWarningIcon as ShieldWarning } from "@phosphor-icons/react/dist/csr/ShieldWarning";
 export { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/csr/SignOut";
+export { SkipForwardIcon as SkipForward } from "@phosphor-icons/react/dist/csr/SkipForward";
 export { SpeakerHighIcon as SpeakerHigh } from "@phosphor-icons/react/dist/csr/SpeakerHigh";
 export { SpeakerSlashIcon as SpeakerOff } from "@phosphor-icons/react/dist/csr/SpeakerSlash";
 export { TimerIcon as Timer } from "@phosphor-icons/react/dist/csr/Timer";

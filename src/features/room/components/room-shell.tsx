@@ -10,7 +10,7 @@ import { useMediaQuery } from "@/core/hooks/use-media-query";
 import { cn } from "@/core/lib/cn";
 import { Button } from "@/core/ui/button";
 import { Play, Question, SignOut, Spinner } from "@/core/ui/icons";
-import { Toaster } from "@/core/ui/toast";
+import { toast, Toaster } from "@/core/ui/toast";
 import { Wordmark } from "@/core/ui/wordmark";
 import { AudioSink } from "@/features/call/components/audio-sink";
 import { VoiceOverlay } from "@/features/call/components/voice-overlay";
@@ -25,6 +25,7 @@ import { CameraSection, CameraSplitter, useCameraSidebarLayout } from "@/feature
 import { useCameraAdaptation, useCameraLink } from "@/features/camera/use-camera-link";
 import { useCameraTiles } from "@/features/camera/use-camera-tiles";
 import { ChatPanel } from "@/features/chat/components/chat-panel";
+import type { ChatLinkActions } from "@/features/chat/components/message-links";
 import { FloatingMessages } from "@/features/chat/components/floating-messages";
 import { useChat } from "@/features/chat/use-chat";
 import { ConnectionIndicator, StreamHealthChip } from "@/features/connection-health/components/connection-indicator";
@@ -36,8 +37,11 @@ import { useStreamFixes } from "@/features/connection-health/use-stream-fixes";
 import { useScreenShare } from "@/features/screen-share/use-screen-share";
 import { SettingsDialog } from "@/features/settings/components/settings-dialog";
 import { useMediaPrefs } from "@/features/settings/media-prefs";
+import { QueueDialog } from "@/features/watch/components/queue-dialog";
 import { WatchStage } from "@/features/watch/components/watch-stage";
-import { displayHost, sourceInfo } from "@/features/watch/source";
+import { useLinkInfo } from "@/features/watch/link-info";
+import { sourceInfo } from "@/features/watch/source";
+import { useWatchQueue, type WatchQueue } from "@/features/watch/use-watch-queue";
 import { useWatchRoom } from "@/features/watch/use-watch-room";
 import { useLatency, useLatencyProbe, useMediaLink, useRoomBus, useRoomState } from "../room-context";
 import { sessionStore } from "../session-store";
@@ -74,6 +78,26 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const screen = useScreenShare(link, bus, connected);
   const watch = useWatchRoom(bus, { roomId, connected, role, latency: latencyProbe });
   const sharing = screen.localShare ? "me" : screen.remoteShare ? "friend" : null;
+  const queue = useWatchQueue(bus, { roomId, connected, role, myName, open: watch.open });
+  const [queueOpen, setQueueOpen] = useState(false);
+  /** Something is on: a chat link can then also wait its turn instead of replacing it. */
+  const live = !!watch.source || !!sharing;
+  const addToQueue = (input: string, quiet = false) => {
+    const result = queue.add(input);
+    if (result === "full") toast.show("Sıra dolu, en fazla 100 link olabilir.", "warning");
+    else if (result === "added" && !quiet) toast.show("Sıraya eklendi", "success");
+    return result === "added";
+  };
+  const openLink = (input: string) => {
+    const ok = watch.open(input);
+    if (ok && sharing) toast.show("Link açıldı. Ekran paylaşımı bitince görünecek.");
+    return ok;
+  };
+  const chatLinks: ChatLinkActions = {
+    live,
+    onOpen: (url) => void openLink(url),
+    onQueue: (url) => void addToQueue(url),
+  };
   // Off by default; back on only when this reload resumes the room it was on in.
   const camera = useLocalCameraOwner(resumed);
   const cam = useCameraLink({ media: link, bus, camera, connected, sharing });
@@ -225,6 +249,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
     pip: pip.supported ? { on: !!pip.pipWindow, onToggle: () => (pip.pipWindow ? pip.close() : void pip.open()) } : undefined,
     playback:
       watch.source && !sharing ? { canSync: watch.controllable, onSync: watch.pushSync, onCountdown: watch.startCountdown } : undefined,
+    queue: { count: queue.items.length, onOpen: () => setQueueOpen(true) },
     theater: wide && !fs.isFullscreen ? { on: theater, onToggle: toggleTheater } : undefined,
     fullscreen: { on: fs.isFullscreen, onToggle: () => void fs.toggle() },
     chat: immersive
@@ -285,7 +310,15 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
               controlsHidden={hideChrome}
               outgoing={outgoing}
               talking={talking}
-              onOpen={watch.open}
+              onOpen={openLink}
+              onQueue={(input) => addToQueue(input)}
+              queueCount={queue.items.length}
+              onPlayNext={queue.playNext}
+              onShowQueue={() => setQueueOpen(true)}
+              onEnded={(url) => {
+                // Only the video that is still on the stage moves the queue on (not a late event from the old one).
+                if (watch.isCurrent(url)) queue.playNext();
+              }}
               floatingLink={!fs.isFullscreen}
             />
 
@@ -308,6 +341,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
                     onSend={chat.send}
                     disabled={!connected}
                     onClose={() => setDrawerOpen(false)}
+                    links={chatLinks}
                     className="pointer-events-auto absolute inset-x-3 bottom-3 h-[55%] sm:inset-x-auto sm:top-3 sm:right-3 sm:h-auto sm:w-80"
                   />
                 )}
@@ -377,7 +411,11 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
           </div>
 
           {!fs.isFullscreen && (
-            <ControlBar variant="bar" info={<StageInfo watch={watch} screen={screen} friendName={friendName} />} {...controls} />
+            <ControlBar
+              variant="bar"
+              info={<StageInfo watch={watch} screen={screen} queue={queue} friendName={friendName} />}
+              {...controls}
+            />
           )}
         </main>
 
@@ -393,7 +431,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
             {/* Mesaj: the rest. */}
             <div className="relative mt-3 flex min-h-28 flex-1 flex-col">
               <CameraSplitter layout={camLayout} className="absolute inset-x-0 -top-3 h-3" />
-              <ChatPanel messages={chat.messages} onSend={chat.send} disabled={!connected} className="flex-1" />
+              <ChatPanel messages={chat.messages} onSend={chat.send} disabled={!connected} links={chatLinks} className="flex-1" />
             </div>
           </aside>
         )}
@@ -412,6 +450,17 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
           connected={connected}
         />
       )}
+      <QueueDialog
+        open={queueOpen}
+        onClose={() => setQueueOpen(false)}
+        queue={queue}
+        current={watch.source}
+        sharingNote={
+          sharing === "friend" ? `${friendName} ekranını paylaşıyor` : sharing === "me" ? "Ekranını paylaşıyorsun" : undefined
+        }
+        myName={myName}
+        onAdd={(input) => addToQueue(input, true)}
+      />
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <HealthDialog
         open={healthOpen}
@@ -478,12 +527,16 @@ function RoomBanner({ roomId }: { roomId: string }) {
 function StageInfo({
   watch,
   screen,
+  queue,
   friendName,
 }: {
   watch: ReturnType<typeof useWatchRoom>;
   screen: ReturnType<typeof useScreenShare>;
+  queue: WatchQueue;
   friendName: string;
 }) {
+  const current = useLinkInfo(watch.source);
+  const next = useLinkInfo(queue.items[0]?.url ?? null);
   let title = "Henüz bir şey açılmadı";
   let subtitle = "Link yapıştır veya ekranını paylaş";
   if (screen.remoteShare) {
@@ -492,10 +545,11 @@ function StageInfo({
   } else if (screen.localShare) {
     title = "Ekranını paylaşıyorsun";
     subtitle = "Kalite ve kodlayıcı ayarlardan değişir";
-  } else if (watch.source) {
-    title = watch.source.kind === "youtube" ? "YouTube" : displayHost(watch.source.url);
-    subtitle = sourceInfo[watch.source.kind].sync;
+  } else if (watch.source && current) {
+    title = current.title;
+    subtitle = `${current.site} · ${sourceInfo[watch.source.kind].sync}`;
   }
+  if (next) subtitle = `${subtitle} · Sıradaki: ${next.title}`;
   return (
     <div className="min-w-0">
       <p className="truncate text-[15px] font-semibold">{title}</p>

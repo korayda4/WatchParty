@@ -6,6 +6,7 @@ import { cn } from "@/core/lib/cn";
 import { Button } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import type { ChatMessage } from "../use-chat";
+import { LinkActionRows, MessageText, splitLinks, type ChatLinkActions } from "./message-links";
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
@@ -16,10 +17,13 @@ export function ChatPanel({
   variant = "panel",
   onClose,
   className,
+  links,
 }: {
   messages: ChatMessage[];
   onSend: (text: string) => void;
   disabled?: boolean;
+  /** "Aç" / "Sıraya ekle" under https links. */
+  links?: ChatLinkActions;
   variant?: "panel" | "overlay";
   onClose?: () => void;
   className?: string;
@@ -51,6 +55,7 @@ export function ChatPanel({
         )}
         {messages.map((m, i) => {
           const grouped = i > 0 && messages[i - 1].mine === m.mine && m.ts - messages[i - 1].ts < 60_000;
+          const { parts, links: urls } = splitLinks(m.text);
           return (
             <div key={m.id} className={cn("flex max-w-[85%] flex-col", m.mine ? "items-end self-end" : "items-start self-start", !grouped && "mt-2")}>
               {!grouped && (
@@ -64,8 +69,11 @@ export function ChatPanel({
                   m.mine ? "bg-white/16 text-fg" : variant === "overlay" ? "bg-white/8" : "bg-surface-2",
                 )}
               >
-                {m.text}
+                <MessageText parts={parts} />
               </p>
+              {links && urls.length > 0 && (
+                <LinkActionRows links={urls} actions={links} align={m.mine ? "end" : "start"} overlay={variant === "overlay"} />
+              )}
             </div>
           );
         })}

@@ -4,9 +4,9 @@ import { useEffect, useRef } from "react";
 import { useLatest } from "@/core/hooks/use-latest";
 import type { PlayerProps } from "./contracts";
 
-export function Html5Player({ url, hls, onReady, onLocalChange }: PlayerProps & { url: string; hls: boolean }) {
+export function Html5Player({ url, hls, onReady, onLocalChange, onEnded }: PlayerProps & { url: string; hls: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const cb = useLatest({ onReady, onLocalChange });
+  const cb = useLatest({ onReady, onLocalChange, onEnded });
 
   useEffect(() => {
     const v = ref.current;
@@ -39,12 +39,15 @@ export function Html5Player({ url, hls, onReady, onLocalChange }: PlayerProps & 
     v.addEventListener("play", emit);
     v.addEventListener("pause", emit);
     v.addEventListener("seeked", emit);
+    const ended = () => cb.current.onEnded?.();
+    v.addEventListener("ended", ended);
 
     return () => {
       cancelled = true;
       v.removeEventListener("play", emit);
       v.removeEventListener("pause", emit);
       v.removeEventListener("seeked", emit);
+      v.removeEventListener("ended", ended);
       hlsInstance?.destroy();
       v.removeAttribute("src");
       v.load();

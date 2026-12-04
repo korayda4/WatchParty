@@ -133,7 +133,7 @@ function AudioTab() {
         </Field>
         <Field
           label="Yankı engelleme"
-          hint="Hoparlörden çıkan her sesi (film, arkadaşının sesi) mikrofondan temizler. Kulaklık takmıyorsan açık bırak."
+          hint="Varsayılan kapalı. Hoparlörden çıkan her sesi (film, arkadaşının sesi) mikrofondan temizler. Kulaklıksız konuşurken yankı olursa aç."
         >
           <div className="flex justify-end">
             <Switch

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/core/lib/cn";
 import { Accordion } from "@/core/ui/accordion";
 import { Dialog } from "@/core/ui/dialog";
-import { Check, Link, Mic, Play, Settings, VideoCamera } from "@/core/ui/icons";
+import { Check, DragHandle, Link, Mic, Play, QueueAdd, Settings, VideoCamera } from "@/core/ui/icons";
 
 /** Miniature app window used as a simple "screenshot". */
 function Shot({ children, className }: { children: ReactNode; className?: string }) {
@@ -76,6 +76,34 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
           }
         />
         <Step
+          {...bind("queue")}
+          title="Sıraya ekle"
+          text="Sohbete atılan linklerin altında Aç ve Sıraya ekle çıkar; link kutusunda da Sıraya ekle var. Alttaki sıra düğmesiyle listeyi görüp sürükleyerek sıralayabilirsiniz. YouTube ya da video dosyası bitince sıradaki kendiliğinden başlar."
+          shot={
+            <Shot>
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-md bg-white/6 px-2 py-1 text-[11px] text-muted">youtube.com/watch?v=…</span>
+              </div>
+              <div className="mt-1.5 flex gap-1.5">
+                <Pill>
+                  <Play weight="fill" className="size-3" /> Aç
+                </Pill>
+                <Pill strong>
+                  <QueueAdd className="size-3" /> Sıraya ekle
+                </Pill>
+              </div>
+              <div className="mt-2.5 space-y-1">
+                {["1  Sıradaki video", "2  Ondan sonraki"].map((t) => (
+                  <div key={t} className="flex items-center gap-2 rounded-md bg-white/6 px-2 py-1.5 text-[11px] text-fg">
+                    <DragHandle weight="bold" className="size-3.5 text-muted" />
+                    {t}
+                  </div>
+                ))}
+              </div>
+            </Shot>
+          }
+        />
+        <Step
           {...bind("share")}
           title="Ekran paylaşarak izle"
           text="Netflix gibi gömülemeyen siteler için “Ekranı paylaş”a bas, Sekme'yi seç ve altındaki “Sekme sesini de paylaş” kutusunu işaretle. Yoksa arkadaşın sesi duymaz."
@@ -138,14 +166,14 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <Step
           {...bind("echo")}
           title="Kulaklık yoksa yankı olur mu?"
-          text="Yankı engelleme varsayılan açık ve hoparlörden çıkan filmi de temizler. Biri konuşurken film sesi kendiliğinden kısılır. Ayarlar > Ses bölümünden değiştirilebilir."
+          text="Yankı engelleme ve ses temizleme varsayılan kapalı. Kulaklıksız konuşurken yankı olursa Ayarlar > Ses bölümünden yankı engellemeyi aç; hoparlörden çıkan filmi de temizler. Biri konuşurken film sesi kendiliğinden kısılır."
           shot={
             <Shot>
               <div className="flex items-center gap-2 text-[11px] text-fg">
                 <Mic className="size-4 text-muted" />
                 Yankı engelleme
-                <span className="ml-auto flex h-4 w-7 items-center justify-end rounded-full bg-fg px-0.5">
-                  <span className="size-3 rounded-full bg-bg" />
+                <span className="ml-auto flex h-4 w-7 items-center justify-start rounded-full bg-white/12 px-0.5">
+                  <span className="size-3 rounded-full bg-fg/70" />
                 </span>
               </div>
               <div className="mt-2 flex items-center gap-2 text-[11px] text-fg">
