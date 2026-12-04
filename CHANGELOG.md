@@ -1,5 +1,24 @@
 # Değişiklikler
 
+## 0.3.0 (2026-12-04)
+
+### Kamera
+- Kamera açılabiliyor. Öncelik sırası: yayının kalitesi ve akıcılığı > ses > kamera > mesaj.
+- İnternet zorlanınca önce kamera kısılır (720p → 180p), yetmezse duraklar; düzelince kendiliğinden geri gelir. Biri ekran paylaşırken kamera en fazla 360p.
+- Kenar çubuğu Ses / Görüntü / Mesaj olarak bölünür. Görüntü alanı videonun oranına göre boyutlanır, sürükleyerek büyütülür.
+- Tiyatro, tam ekran ve telefonda kameralar yayının sağ üstünde küçük kutucuk; dokununca büyür.
+- Telefon dik tutulunca görüntü dikey (9:16), döndürünce kendiliğinden yatay olur.
+
+### Ses
+- Yapay zekâ ses temizleme (RNNoise): fan, klima, klavye sesi temizlenir. Ayarlar > Ses: Kapalı / Standart / Güçlü.
+- Ses patlaması ve cızırtıyı önleyen sınırlayıcı. Temizleme yüklenemezse ses kesilmez, normal mikrofona döner.
+- Arkadaşın yeni sekmeden dönünce mikrofon durumu yeniden gönderilir.
+
+### Arayüz
+- Telefonda TV ekranı çentik ve alt çubuk boşluklarına göre tüm yüksekliği kaplar; içerik sığmazsa TV'nin içinde kayar.
+- Gömülmeye izin vermeyen bir linki arkadaşın açtıysa sana paylaşım talimatı değil "paylaşınca burada başlar" mesajı çıkar.
+- Bazı isimler için fotoğraflı avatar (liste gizli, sunucu ayarından gelir).
+
 ## 0.2.0 (2026-12-02)
 
 ### Arayüz
