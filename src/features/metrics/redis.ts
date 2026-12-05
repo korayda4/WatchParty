@@ -10,9 +10,25 @@ export type RedisArg = string | number;
 export type RedisCommand = RedisArg[];
 export type RedisValue = string | number | null | RedisValue[];
 
-/** A pasted value may carry quotes or spaces; an empty one counts as unset. */
-const clean = (v: string | undefined) => v?.trim().replace(/^["']|["']$/g, "").trim() || undefined;
-const url = clean(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.replace(/\/+$/, "");
+/**
+ * A pasted value may carry the variable's name ("UPSTASH_REDIS_REST_URL=…"), quotes or spaces;
+ * an empty one counts as unset.
+ */
+const clean = (v: string | undefined) =>
+  v
+    ?.trim()
+    .replace(/^(?:UPSTASH_REDIS_REST|KV_REST_API)_(?:URL|TOKEN)\s*=\s*/, "")
+    .replace(/^["']|["']$/g, "")
+    .trim() || undefined;
+
+/** The REST address without a trailing slash; a bare host ("xyz.upstash.io") gets its https://. */
+function restUrl(v: string | undefined) {
+  const s = clean(v)?.replace(/\/+$/, "");
+  if (!s) return undefined;
+  return /^[a-z][a-z\d+.-]*:\/\//i.test(s) ? s : `https://${s}`;
+}
+
+const url = restUrl(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL);
 const token = clean(process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN);
 
 /** Runs the commands in one round trip, in order; one result per command. Throws on any error. */
