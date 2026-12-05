@@ -31,9 +31,17 @@ export function RoomProvider({
     void r.start();
     // Free the host id immediately on reload so the new tab can reclaim it.
     const onHide = () => r.destroy();
+    // Back from the back/forward cache with a destroyed room: start clean.
+    const onShow = (e: PageTransitionEvent) => e.persisted && window.location.reload();
+    // Wi-Fi switch, waking from sleep…: renew the signalling socket and redial now, not on the next timer.
+    const onOnline = () => r.networkChanged();
     window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    window.addEventListener("online", onOnline);
     return () => {
       window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("online", onOnline);
       r.destroy();
     };
   }, [roomId, role, name]);
