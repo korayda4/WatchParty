@@ -1,10 +1,22 @@
-import { userAgent, type NextRequest } from "next/server";
-import { recordPresence, type Device } from "@/features/metrics/presence";
+import { connection, userAgent, type NextRequest } from "next/server";
+import { recordPresence, testEnv, type Device } from "@/features/metrics/presence";
 import { redis } from "@/features/metrics/redis";
 
 const ID = /^[\w-]{6,64}$/;
 
 const done = () => new Response(null, { status: 204 });
+
+/**
+ * Whether this deployment records metrics (the Upstash variables are set), so it can be checked
+ * from a browser: `{"metrics":"on","env":"production"}`. Nothing secret, read per request.
+ */
+export async function GET() {
+  await connection();
+  return Response.json(
+    { metrics: redis ? "on" : "off", env: testEnv() ?? "production" },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
 
 /** Room heartbeats from `usePresence`. Always answers 204: metrics never get in the room's way. */
 export async function POST(request: NextRequest) {
@@ -46,6 +58,7 @@ export async function POST(request: NextRequest) {
       browser: [ua.browser.name ?? "Bilinmiyor", major].filter(Boolean).join(" "),
       os: [ua.os.name ?? "Bilinmiyor", ua.os.version].filter(Boolean).join(" "),
       device,
+      test: testEnv(),
     });
   } catch (err) {
     console.error("[presence]", err);

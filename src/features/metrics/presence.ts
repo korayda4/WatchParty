@@ -14,6 +14,9 @@ import { num, redis, type RedisArg, type RedisCommand } from "./redis";
  *   HyperLogLogs: they count distinct ids without storing them, so only the numbers remain.
  * - `wp:hours:rooms|users` hash: hour (ms / 3 600 000) → rooms / people active in it. Numbers only,
  *   gone after 48 h.
+ *
+ * Heartbeats from anywhere but the production deployment (`npm run dev`, previews) are marked as
+ * tests: they show on the dashboard with a label, but stay out of the monthly counts kept for good.
  */
 
 /** A client counts as gone when it hasn't beaten for this long (two and a half beats). */
@@ -46,6 +49,14 @@ export const HOUR_MS = 3_600_000;
 export const hourOf = (at: number) => Math.floor(at / HOUR_MS);
 
 export type Device = "desktop" | "mobile" | "tablet" | "other";
+/** Where a test heartbeat came from; `null` for the live site. */
+export type TestEnv = "local" | "preview" | null;
+
+/** This server's kind of test, from Vercel's environment name (absent outside Vercel). */
+export function testEnv(): TestEnv {
+  const env = process.env.VERCEL_ENV;
+  return env === "production" ? null : env === "preview" ? "preview" : "local";
+}
 
 export type Presence = {
   event: "beat" | "leave";
@@ -56,8 +67,8 @@ export type Presence = {
   browser: string;
   os: string;
   device: Device;
+  test: TestEnv;
 };
-
 
 export async function recordPresence(p: Presence, now = Date.now()): Promise<void> {
   if (!redis) return;
@@ -88,7 +99,7 @@ export async function recordPresence(p: Presence, now = Date.now()): Promise<voi
 
   const commands: RedisCommand[] = [];
 
-  const roomFields: RedisArg[] = ["last", now, p.role, p.name, `${p.role}Id`, p.clientId];
+  const roomFields: RedisArg[] = ["last", now, p.role, p.name, `${p.role}Id`, p.clientId, "test", p.test ?? ""];
   if (created == null) {
     roomFields.push("created", now);
     // A new room now and then is a good moment to forget the ones gone quiet for 48 h.
@@ -99,8 +110,8 @@ export async function recordPresence(p: Presence, now = Date.now()): Promise<voi
       ["ZREMRANGEBYSCORE", KEY.live, "-inf", `(${now - ACTIVE_MS}`],
     );
   }
-  // Counted once a month (the same room or person again adds nothing).
-  if (roomMonth !== month) {
+  // Counted once a month (the same room or person again adds nothing); tests are left out.
+  if (!p.test && roomMonth !== month) {
     roomFields.push("month", month);
     commands.push(["PFADD", KEY.monthRooms(month), p.roomId]);
   }
@@ -124,9 +135,12 @@ export async function recordPresence(p: Presence, now = Date.now()): Promise<voi
     ["ZADD", KEY.live, now, member],
   );
 
-  const userFields: RedisArg[] = ["name", p.name, "browser", p.browser, "os", p.os, "device", p.device, "last", now, "room", p.roomId, "role", p.role];
+  const userFields: RedisArg[] = [
+    ...["name", p.name, "browser", p.browser, "os", p.os, "device", p.device, "last", now],
+    ...["room", p.roomId, "role", p.role, "test", p.test ?? ""],
+  ];
   if (first == null) userFields.push("first", now);
-  if (userMonth !== month) {
+  if (!p.test && userMonth !== month) {
     userFields.push("month", month);
     commands.push(["PFADD", KEY.monthUsers(month), p.clientId]);
   }

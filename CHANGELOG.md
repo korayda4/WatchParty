@@ -17,6 +17,8 @@
 ### Metrikler
 - Oda metrikleri (Upstash Redis, isteğe bağlı): açık oda sayısı, odaların ne kadar açık kaldığı, odaya girenlerin adı, tarayıcısı, işletim sistemi ve cihaz türü. Odadaki sekme dakikada bir sinyal gönderir, kapanınca ayrıldığını bildirir; ortam değişkenleri yoksa hiçbir şey gönderilmez.
 - Kayıtlar 48 saat sonra silinir; kalıcı olarak yalnızca aylık oda ve kişi sayısı tutulur (kimlik saklamadan).
+- Geliştirme ortamından (`npm run dev`) ve preview deploy'lardan gelen kayıtlar test olarak işaretlenir ("LOCAL TEST" / "PREVIEW"); aylık sayılara girmez.
+- `/api/presence` adresi metriklerin o deploy'da açık olup olmadığını gösterir (`metrics: on/off`).
 
 ### Ses
 - Ses temizleme varsayılan kapalı; eski ayarlar da bir kereliğine kapatılır.

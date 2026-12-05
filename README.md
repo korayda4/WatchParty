@@ -37,6 +37,10 @@ UPSTASH_REDIS_REST_TOKEN=
 
 Değişkenler yoksa metrik toplanmaz, uygulama aynen çalışır. Odadaki her sekme dakikada bir kısa sinyal gönderir; kapanınca "ayrıldı" bildirir. Saklananlar: oda kimliği, odada kullanılan isim, tarayıcı / işletim sistemi / cihaz türü (istekteki User-Agent'tan), giriş-çıkış zamanları. IP adresi saklanmaz. Oda ve kişi kayıtları son görülmeden 48 saat sonra silinir. Kalıcı olan yalnızca her ayın farklı oda ve kişi sayısıdır; kimlikler saklanmadan sayılır (Redis HyperLogLog).
 
+Vercel'de değişkenler **Production** ortamına eklenmeli ve eklendikten sonra yeniden deploy edilmeli (çalışan deploy yeni değişkenleri görmez). Kontrol: sitede `/api/presence` adresini aç; `{"metrics":"on","env":"production"}` görünüyorsa kayıt alınıyor, `"off"` ise değişkenler o deploy'da yok.
+
+`npm run dev` (ve Vercel preview) aynı veritabanına yazar ama kayıtlar test olarak işaretlenir: listelerde "LOCAL TEST" / "PREVIEW" etiketiyle görünür, kalıcı aylık sayılara girmez.
+
 ## Mimari
 
 ```
