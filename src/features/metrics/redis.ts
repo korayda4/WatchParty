@@ -10,8 +10,10 @@ export type RedisArg = string | number;
 export type RedisCommand = RedisArg[];
 export type RedisValue = string | number | null | RedisValue[];
 
-const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+/** A pasted value may carry quotes or spaces; an empty one counts as unset. */
+const clean = (v: string | undefined) => v?.trim().replace(/^["']|["']$/g, "").trim() || undefined;
+const url = clean(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.replace(/\/+$/, "");
+const token = clean(process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN);
 
 /** Runs the commands in one round trip, in order; one result per command. Throws on any error. */
 async function pipeline(commands: RedisCommand[]): Promise<RedisValue[]> {
@@ -31,6 +33,30 @@ async function pipeline(commands: RedisCommand[]): Promise<RedisValue[]> {
 }
 
 export const redis = url && token ? { pipeline } : null;
+
+/**
+ * Short tag of the database the variables point to (a hash of its host, nothing secret), so a
+ * deployment's database can be compared with the one in `.env.local`.
+ */
+export async function databaseTag(): Promise<string | null> {
+  if (!url) return null;
+  let host: string;
+  try {
+    host = new URL(url).host;
+  } catch {
+    return "invalid-url";
+  }
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(host)));
+  return [...hash.slice(0, 4)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** An error's text with the connection details taken out, safe to show. */
+export function redact(err: unknown): string {
+  let text = err instanceof Error ? err.message : String(err);
+  if (url) text = text.split(url).join("<url>");
+  if (token) text = text.split(token).join("<token>");
+  return text.slice(0, 200);
+}
 
 /** `HGETALL` / `HMGET`-style flat replies → object. */
 export function toHash(reply: RedisValue): Record<string, string> {

@@ -1,21 +1,30 @@
 import { connection, userAgent, type NextRequest } from "next/server";
 import { recordPresence, testEnv, type Device } from "@/features/metrics/presence";
-import { redis } from "@/features/metrics/redis";
+import { databaseTag, redact, redis } from "@/features/metrics/redis";
 
 const ID = /^[\w-]{6,64}$/;
 
 const done = () => new Response(null, { status: 204 });
 
 /**
- * Whether this deployment records metrics (the Upstash variables are set), so it can be checked
- * from a browser: `{"metrics":"on","env":"production"}`. Nothing secret, read per request.
+ * Whether this deployment records metrics, checked from a browser. Nothing secret, read per request:
+ * - `metrics`: "on" when the Upstash variables are set.
+ * - `store`: "ok" when Upstash accepts a write with them, else what it answered.
+ * - `db`: a short tag of the database (see `databaseTag`), to compare with `.env.local`'s.
  */
 export async function GET() {
   await connection();
-  return Response.json(
-    { metrics: redis ? "on" : "off", env: testEnv() ?? "production" },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  const env = testEnv() ?? "production";
+  const status = (body: Record<string, unknown>) => Response.json(body, { headers: { "Cache-Control": "no-store" } });
+  if (!redis) return status({ metrics: "off", env });
+  let store = "ok";
+  try {
+    // EXPIRE on a key that never exists: needs write access, changes nothing.
+    await redis.pipeline([["EXPIRE", "wp:write-check", 1]]);
+  } catch (err) {
+    store = redact(err);
+  }
+  return status({ metrics: "on", env, store, db: await databaseTag() });
 }
 
 /** Room heartbeats from `usePresence`. Always answers 204: metrics never get in the room's way. */
