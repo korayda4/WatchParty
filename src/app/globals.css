@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Local-only pages are git-ignored, and Tailwind skips git-ignored files unless named here.
+   Absent in deployments, where this matches nothing. */
+@source "./admin";
 
 /*
  * Design tokens. Every core UI component reads from these, so the theme is swapped here.
@@ -134,6 +137,65 @@ body {
   pointer-events: none;
   background: #050607;
   animation: curtain-out 450ms ease-out 60ms both;
+}
+
+/* Room tour: a soft ring breathes out of the lit window, so the eye finds it. */
+@keyframes tour-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.32);
+  }
+  to {
+    box-shadow: 0 0 0 12px rgb(255 255 255 / 0);
+  }
+}
+
+.tour-ring {
+  animation: tour-ring 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring {
+    animation: none;
+  }
+}
+
+/* Icon texture (core/ui/icon-pattern): slides by exactly one tile, so the loop has no seam. */
+@keyframes pattern-drift {
+  to {
+    transform: translateX(var(--pattern-shift));
+  }
+}
+
+.pattern-drift {
+  animation: pattern-drift 48s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pattern-drift {
+    animation: none;
+  }
+}
+
+/* Behind the TV (features/tv/tv-backdrop): the screen's light breathes softly on the wall. */
+@keyframes tv-glow {
+  from {
+    transform: scale(0.94);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.tv-glow {
+  animation: tv-glow 18s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-glow {
+    animation: none;
+  }
 }
 
 @keyframes shimmer {

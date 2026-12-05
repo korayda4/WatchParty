@@ -2,7 +2,9 @@
 
 import { Queue, ScreenShare, ShieldSlash, SkipForward, Spinner } from "@/core/ui/icons";
 import { useEffect, useRef } from "react";
+import { Ambient } from "@/core/ui/ambient";
 import { Button } from "@/core/ui/button";
+import { Wordmark } from "@/core/ui/wordmark";
 import { LocalShareView } from "@/features/screen-share/components/local-share-view";
 import { ScreenVideo } from "@/features/screen-share/components/screen-video";
 import { Html5Player } from "../players/html5-player";
@@ -182,49 +184,58 @@ function EmptyStage({
   onShowQueue?: () => void;
 }) {
   return (
-    <div className="flex size-full flex-col items-center gap-4 overflow-y-auto px-6 pt-[12%] pb-6 text-center">
-      <div className="w-full max-w-lg">
-        <h2 className="mb-1.5 text-lg font-semibold text-white">Ne izliyoruz?</h2>
-        <p className="mb-4 text-[13px] text-white/50">YouTube ve .mp4 / .m3u8 linkleri ikinizde senkron oynar.</p>
-        <LinkBar onOpen={onOpen} onQueue={onQueue} className="h-11" />
-        {queueCount > 0 && (
-          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md bg-white/6 py-1.5 pr-1.5 pl-3 text-left text-[13px] text-white/70">
-            <span className="flex min-w-0 items-center gap-2">
-              <Queue className="size-4 shrink-0 text-white/50" />
-              <span className="truncate">Sırada {queueCount} video var</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1.5">
-              {onShowQueue && (
-                <Button variant="ghost" size="sm" onClick={onShowQueue} className="text-white/70 hover:bg-white/10 hover:text-white">
-                  Sırayı gör
-                </Button>
-              )}
-              {onPlayNext && (
-                <Button variant="primary" size="sm" onClick={onPlayNext}>
-                  <SkipForward weight="fill" /> Başlat
-                </Button>
-              )}
-            </span>
+    <div className="relative size-full">
+      <Ambient />
+      <div className="relative flex size-full flex-col items-center gap-4 overflow-y-auto px-6 pt-[12%] pb-5 text-center">
+        <div className="w-full max-w-lg">
+          <h2 className="mb-1.5 text-lg font-semibold text-white">Ne izliyoruz?</h2>
+          <p className="mb-4 text-[13px] text-white/50">YouTube ve .mp4 / .m3u8 linkleri ikinizde senkron oynar.</p>
+          <div data-tour="link">
+            <LinkBar onOpen={onOpen} onQueue={onQueue} className="h-11" />
           </div>
+          {queueCount > 0 && (
+            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md bg-white/6 py-1.5 pr-1.5 pl-3 text-left text-[13px] text-white/70">
+              <span className="flex min-w-0 items-center gap-2">
+                <Queue className="size-4 shrink-0 text-white/50" />
+                <span className="truncate">Sırada {queueCount} video var</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1.5">
+                {onShowQueue && (
+                  <Button variant="ghost" size="sm" onClick={onShowQueue} className="text-white/70 hover:bg-white/10 hover:text-white">
+                    Sırayı gör
+                  </Button>
+                )}
+                {onPlayNext && (
+                  <Button variant="primary" size="sm" onClick={onPlayNext}>
+                    <SkipForward weight="fill" /> Başlat
+                  </Button>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+        {canShare && (
+          <>
+            <div className="flex w-full max-w-lg items-center gap-3 text-xs text-white/35">
+              <span className="h-px flex-1 bg-white/8" />
+              veya
+              <span className="h-px flex-1 bg-white/8" />
+            </div>
+            <Button variant="material" size="lg" onClick={onShare} disabled={shareDisabled}>
+              <ScreenShare /> Ekranı paylaş
+            </Button>
+            <p className="max-w-sm text-xs text-white/40">
+              {shareDisabled
+                ? "Arkadaşın bağlanınca ekranını paylaşabilirsin."
+                : "Diğer siteler için sekmeni paylaş; sekme sesini de işaretlemeyi unutma."}
+            </p>
+          </>
         )}
+        {/* Signed softly at the bottom; on a short stage it moves down with the content instead of covering it. */}
+        <div aria-hidden className="mt-auto pt-6 opacity-35 select-none">
+          <Wordmark size="md" />
+        </div>
       </div>
-      {canShare && (
-        <>
-          <div className="flex w-full max-w-lg items-center gap-3 text-xs text-white/35">
-            <span className="h-px flex-1 bg-white/8" />
-            veya
-            <span className="h-px flex-1 bg-white/8" />
-          </div>
-          <Button variant="material" size="lg" onClick={onShare} disabled={shareDisabled}>
-            <ScreenShare /> Ekranı paylaş
-          </Button>
-          <p className="max-w-sm text-xs text-white/40">
-            {shareDisabled
-              ? "Arkadaşın bağlanınca ekranını paylaşabilirsin."
-              : "Diğer siteler için sekmeni paylaş; sekme sesini de işaretlemeyi unutma."}
-          </p>
-        </>
-      )}
     </div>
   );
 }

@@ -14,9 +14,8 @@ const FADE_STEP_MS = 16;
 /**
  * The single place a remote stream's audio is played.
  * - follows the chosen speaker (setSinkId) and a volume, faded smoothly
- * - plays the WebRTC track directly, which keeps it in the echo canceller's
- *   reference; a Web Audio delay line is used only when a delay is set,
- *   to re-align audio that runs ahead of video
+ * - plays the WebRTC track directly (lowest latency); a Web Audio delay line
+ *   is used only when a delay is set, to re-align audio that runs ahead of video
  * - if the browser blocks autoplay, the next tap anywhere unlocks it
  */
 export function AudioSink({
@@ -27,7 +26,7 @@ export function AudioSink({
 }: {
   stream: MediaStream | null;
   volume: number;
-  /** Omit or 0 for the direct path (lowest latency, best echo cancellation). */
+  /** Omit or 0 for the direct path (lowest latency). */
   delayMs?: number;
   unlockLabel?: string;
 }) {

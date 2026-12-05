@@ -12,7 +12,7 @@ export type DeviceState = {
 
 /** What cleans your voice before it leaves (while the mic is on). */
 export type CleanupStatus =
-  /** Cleanup is off: the mic goes out as captured (echo cancellation and auto gain still apply). */
+  /** Cleanup is off: the mic goes out as captured (auto gain still applies). */
   | "off"
   /** The AI cleanup chain runs and the friend hears its output. */
   | "ai"
@@ -42,38 +42,24 @@ const PREPARE_WAIT_MS = 1500;
 const cleanupLevel = (): VoiceCleanup => mediaPrefs.get().voiceCleanup ?? "off";
 
 /**
- * Echo cancellation mode. `true` in Chrome only cancels audio that arrived over
- * WebRTC; the film (YouTube, a video link, shared-screen sound routed through
- * Web Audio) is not in its reference, so without headphones the mic sends the
- * film back and the canceller fights it, cutting the speaker's voice.
- * `"all"` cancels everything this computer plays. Browsers that predate the
- * mode read the string as `true`; if one rejects it outright we retry with `true`.
- */
-type EchoMode = "all" | boolean;
-
-/**
  * The browser's own noise suppression is only used when the AI cleanup can't run. Stacked in
  * front of RNNoise it hands the network an already-smeared signal it wasn't trained on, and the
  * two suppressors together leave the "underwater", musical-noise sound we want to avoid (the
  * same reason Discord makes Krisp and its standard suppression mutually exclusive).
  */
-function audioConstraints(withDevice: boolean, echo: EchoMode, noiseSuppression: boolean): MediaTrackConstraints {
+function audioConstraints(withDevice: boolean, noiseSuppression: boolean): MediaTrackConstraints {
   const p = mediaPrefs.get();
   return {
-    echoCancellation: (p.echoCancellation ? echo : false) as boolean,
+    // No echo cancellation: it fought the film coming out of the speakers and cut the voice.
+    echoCancellation: false,
     noiseSuppression,
     autoGainControl: true,
     ...(withDevice && p.micId ? { deviceId: { exact: p.micId } } : {}),
   };
 }
 
-async function openMic(md: MediaDevices, withDevice: boolean, noiseSuppression: boolean) {
-  try {
-    return await md.getUserMedia({ audio: audioConstraints(withDevice, "all", noiseSuppression) });
-  } catch (e) {
-    if ((e as Error)?.name !== "TypeError") throw e;
-    return md.getUserMedia({ audio: audioConstraints(withDevice, true, noiseSuppression) });
-  }
+function openMic(md: MediaDevices, withDevice: boolean, noiseSuppression: boolean) {
+  return md.getUserMedia({ audio: audioConstraints(withDevice, noiseSuppression) });
 }
 
 function permissionFromError(e: unknown): Permission {
@@ -198,12 +184,6 @@ export class LocalMedia {
   async selectDevice(deviceId: string) {
     mediaPrefs.set({ micId: deviceId });
     await this.reacquire();
-  }
-
-  /** Change echo cancellation; re-opens the mic if live. */
-  async setProcessing(patch: { echoCancellation?: boolean }) {
-    mediaPrefs.set(patch);
-    await this.reacquire(true);
   }
 
   /**

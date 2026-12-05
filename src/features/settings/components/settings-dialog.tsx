@@ -7,7 +7,7 @@ import { Button } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { Dialog } from "@/core/ui/dialog";
 import { Field, Segmented, Select, Slider } from "@/core/ui/form-controls";
-import { Headphones, Play, Wrench } from "@/core/ui/icons";
+import { Headphones, Play, Settings, Wrench } from "@/core/ui/icons";
 import { Switch } from "@/core/ui/switch";
 import { LevelMeter } from "@/features/call/components/level-meter";
 import { useLocalMedia } from "@/features/call/local-media-context";
@@ -50,8 +50,16 @@ export function SettingsDialog({
   const [tab, setTab] = useState<Tab>("stream");
 
   return (
-    <Dialog open={open} onClose={onClose} title="Ayarlar" className="sm:max-w-xl">
-      <div className="shrink-0 border-b border-line px-4 py-3">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Ayarlar"
+      description="Ses, kamera ve yayın tercihlerin bu tarayıcıda saklanır."
+      icon={Settings}
+      tint={["#8e8e93", "#0a84ff"]}
+      className="sm:max-w-xl"
+    >
+      <div className="shrink-0 border-b border-line px-4 pb-3">
         <Segmented<Tab>
           aria-label="Ayar bölümü"
           value={tab}
@@ -131,18 +139,6 @@ function AudioTab() {
             options={CLEANUP_ORDER.map((k) => ({ value: k, label: CLEANUP_PRESETS[k].label }))}
           />
         </Field>
-        <Field
-          label="Yankı engelleme"
-          hint="Varsayılan kapalı. Hoparlörden çıkan her sesi (film, arkadaşının sesi) mikrofondan temizler. Kulaklıksız konuşurken yankı olursa aç."
-        >
-          <div className="flex justify-end">
-            <Switch
-              checked={prefs.echoCancellation}
-              onCheckedChange={(v) => void media.setProcessing({ echoCancellation: v })}
-              aria-label="Yankı engelleme"
-            />
-          </div>
-        </Field>
       </Group>
 
       <Group title="Hoparlör">
@@ -169,7 +165,7 @@ function AudioTab() {
         <VolumeField label="Yayın sesi" value={prefs.screenVolume} onChange={(v) => mediaPrefs.set({ screenVolume: v })} />
         <Field
           label="Konuşurken yayını kıs"
-          hint="Biri konuşurken film sesi azalır. Kulaklıksız kullanımda yankıyı ve sesin kesilmesini önler."
+          hint="Arkadaşın konuşurken film sesi azalır, sesi daha net duyulur."
         >
           <div className="flex justify-end">
             <Switch

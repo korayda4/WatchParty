@@ -59,7 +59,15 @@ export function QueueDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title="Sıra" className="sm:max-w-lg">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Sıra"
+      description="İkiniz de aynı sırayı görürsünüz; sürükleyerek düzenleyebilirsin."
+      icon={Queue}
+      tint={["#bf5af2", "#ff375f"]}
+      className="sm:max-w-lg"
+    >
       <div className="flex min-h-0 flex-1 flex-col">
         <NowPlaying current={current} sharingNote={sharingNote} />
 
@@ -81,8 +89,10 @@ export function QueueDialog({
 
         <motion.div layoutScroll className="min-h-28 flex-1 overflow-y-auto px-3 pb-3">
           {list.length === 0 ? (
-            <div className="flex h-full min-h-28 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line px-6 py-6 text-center">
-              <Queue className="size-5 text-subtle" />
+            <div className="flex h-full min-h-28 flex-col items-center justify-center gap-2.5 rounded-[12px] border border-dashed border-line px-6 py-6 text-center">
+              <span className="flex size-9 items-center justify-center rounded-[11px] bg-surface-2 text-subtle">
+                <Queue className="size-[18px]" />
+              </span>
               <p className="max-w-xs text-[13px] text-muted">
                 Sıra boş. Sohbetteki linklerin altındaki <b className="font-medium text-fg">Sıraya ekle</b> ile ya da aşağıdan link ekle.
               </p>
@@ -118,7 +128,7 @@ function NowPlaying({ current, sharingNote }: { current: VideoSource | null; sha
   const info = useLinkInfo(current);
   if (!info && !sharingNote) return null;
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface-2/50 px-4 py-3">
+    <div className="mx-3 flex shrink-0 items-center gap-3 rounded-[12px] border border-line bg-surface-2/60 p-2.5">
       {sharingNote ? (
         <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-[4px] bg-surface-3 text-muted [&_svg]:size-5">
           <ScreenShare />
@@ -188,7 +198,7 @@ function QueueRow({
       dragControls={controls}
       onDragEnd={onDragEnd}
       whileDrag={{ scale: 1.015, boxShadow: "0 12px 32px rgba(0,0,0,0.45)" }}
-      className="group relative flex items-center gap-2 rounded-md bg-surface-2 py-1.5 pr-1.5 pl-1 select-none"
+      className="group relative flex items-center gap-2 rounded-[10px] bg-surface-2 py-1.5 pr-1.5 pl-1 select-none"
     >
       <button
         type="button"

@@ -9,9 +9,8 @@ const RELEASE_MS = 900;
 /**
  * True while anyone in the voice chat is talking, held briefly after they stop.
  *
- * Drives "lower the film under speech". Without headphones the film coming out
- * of the speakers is what the echo canceller fights with; while someone talks,
- * a quieter film keeps the voice from being cut and is easier to hear over.
+ * Drives "lower the film under speech": while someone talks, a quieter film
+ * is easier to hear over, and without headphones it leaks less into the mic.
  */
 export function useTalking(levels: number[], holdMs = RELEASE_MS): boolean {
   const active = levels.some(isSpeaking);

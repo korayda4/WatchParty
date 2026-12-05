@@ -8,7 +8,7 @@ import { Button } from "@/core/ui/button";
 import { Card } from "@/core/ui/card";
 import { Dialog } from "@/core/ui/dialog";
 import { Field } from "@/core/ui/form-controls";
-import { CheckCircle, Info, Restart, Warning } from "@/core/ui/icons";
+import { CheckCircle, Info, Restart, SignalFull, Warning } from "@/core/ui/icons";
 import { Switch } from "@/core/ui/switch";
 import { levelLabel } from "@/features/camera/ladder";
 import type { CameraReport, StreamFix } from "@/features/room/protocol";
@@ -45,8 +45,16 @@ export function HealthDialog({
   const m = LEVEL_META[health.level];
 
   return (
-    <Dialog open={open} onClose={onClose} title="Bağlantı ve yayın" className="sm:max-w-xl">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Bağlantı ve yayın"
+      description="Görüntü takılırsa sorunun hangi tarafta olduğu ve çözümü burada."
+      icon={SignalFull}
+      tint={["#30d158", "#64d2ff"]}
+      className="sm:max-w-xl"
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-4">
         <div className="flex items-center gap-3 rounded-md border border-line bg-surface-2 p-3">
           <m.Icon weight="bold" className={cn("size-7 shrink-0", m.tone)} />
           <div className="min-w-0">

@@ -16,7 +16,6 @@ export type MediaPrefs = {
   micOn: boolean;
   /** AI cleanup of your outgoing voice (features/call/voice-processing). */
   voiceCleanup: VoiceCleanup;
-  echoCancellation: boolean;
   // volumes 0..1
   voiceVolume: number;
   screenVolume: number;
@@ -40,7 +39,7 @@ export type MediaPrefs = {
   camOn: boolean;
 };
 
-const PREFS_VERSION = 4;
+const PREFS_VERSION = 5;
 
 export const mediaPrefs = createPersistedStore<MediaPrefs>(
   "wf:media-prefs",
@@ -49,9 +48,8 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
     micId: "",
     speakerId: "",
     micOn: true,
-    // Both off by default: the voice goes out untouched unless you turn processing on yourself.
+    // Off by default: the voice goes out untouched unless you turn cleanup on yourself.
     voiceCleanup: "off",
-    echoCancellation: false,
     voiceVolume: 1,
     screenVolume: 1,
     streamQuality: "max",
@@ -80,9 +78,12 @@ export const mediaPrefs = createPersistedStore<MediaPrefs>(
       // v3: shares run at a fixed rate and resolution by default.
       next.streamPriority = "stable";
     }
-    // v4: voice cleanup and echo cancellation start off for everyone (v3 had forced echo cancellation on).
-    next.voiceCleanup = "off";
-    next.echoCancellation = false;
+    if (v < 4) {
+      // v4: voice cleanup starts off for everyone.
+      next.voiceCleanup = "off";
+    }
+    // v5: echo cancellation is gone; the microphone always goes out without it.
+    delete next.echoCancellation;
     next.v = PREFS_VERSION;
     return next as Partial<MediaPrefs>;
   },

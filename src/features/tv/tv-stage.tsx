@@ -3,6 +3,8 @@
 import { useAnimate, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { cn } from "@/core/lib/cn";
+import { Ambient } from "@/core/ui/ambient";
+import { TvBackdrop } from "./tv-backdrop";
 
 /** A glitch now and then (every 12–25 s), at a random moment, never on a beat. */
 const GLITCH_MIN_MS = 12_000;
@@ -50,7 +52,8 @@ export type TvHandle = {
  */
 export function TvPage({ children, corner, ref }: { children: ReactNode; corner?: ReactNode; ref?: Ref<TvHandle> }) {
   return (
-    <main className="flex h-dvh items-center justify-center overflow-hidden pt-[calc(env(safe-area-inset-top)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pl-[calc(env(safe-area-inset-left)+0.75rem)]">
+    <main className="relative isolate flex h-dvh items-center justify-center overflow-hidden pt-[calc(env(safe-area-inset-top)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pl-[calc(env(safe-area-inset-left)+0.75rem)]">
+      <TvBackdrop />
       <TvStage ref={ref} corner={corner}>
         {children}
       </TvStage>
@@ -159,6 +162,8 @@ export function TvStage({ children, corner, ref }: { children: ReactNode; corner
         >
           {/* Screen: black glass, with the page on it */}
           <div ref={screenRef} className="relative size-full overflow-hidden rounded-[10px] bg-[#050607] sm:rounded-[1.2%/2.2%]">
+            {/* Soft ambience on the glass: coloured light in the corners, faint cinema icons. */}
+            <Ambient />
             <div className="absolute inset-0" style={frame ? { transform: `translateX(${frame.jolt}%)` } : undefined}>
               {/*
                 Too tall for the screen? It scrolls, and "safe" centring keeps the top reachable

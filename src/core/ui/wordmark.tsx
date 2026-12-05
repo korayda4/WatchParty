@@ -6,6 +6,8 @@ const wordmarkVariants = cva("inline-flex items-baseline whitespace-nowrap leadi
     size: {
       /** Headers / navigation. */
       sm: "text-[15px] font-semibold tracking-tight sm:text-[17px]",
+      /** Card and dialog headers. */
+      md: "text-[26px] font-bold tracking-[-0.03em]",
       /** Landing hero. */
       lg: "text-5xl font-bold tracking-[-0.035em] sm:text-7xl",
     },

@@ -4,7 +4,7 @@ Arkadaşınla aynı anda izle, konuş, yazış. İki kişilik, davetli, giriş v
 
 - **Senkron izleme:** YouTube ve `.mp4` / `.m3u8` linkleri ikinizde aynı saniyede oynar.
 - **Ekran paylaşımı:** Gömülemeyen siteler için sekme paylaşımı. Kaynak çözünürlük, 60 fps, stereo ses; çözünürlük ve bit hızı yayın boyunca sabit. Paylaşan da yayını odanın içinde, izleyenle aynı şekilde görür.
-- **Sesli sohbet:** Odaya girince kendiliğinden başlar. Görüntünün sol üstünde kim konuşuyorsa parlar, her kişinin yanında ping'i yazar. Kulaklıksız kullanımda yankı engelleme filmi de temizler, biri konuşurken film sesi kısılır.
+- **Sesli sohbet:** Odaya girince kendiliğinden başlar. Görüntünün sol üstünde kim konuşuyorsa parlar, her kişinin yanında ping'i yazar. Arkadaşın konuşurken film sesi kısılır; en temiz ses için kulaklık önerilir.
 - **Sohbet:** Yeni mesajlar 10 saniye boyunca görüntünün sağ altında belirir. Başka sekmeye geçince sesli sohbet ve mesajlar her şeyin üstünde duran mini pencerede (Picture-in-Picture) görünür.
 - **Sadece davetli, iki kişilik:** Linke giren oda sahibinin onayını bekler, onaylanan kişi yenilemede tekrar beklemez. Oda doluyken gelen üçüncü kişi doğrudan "Oda dolu" görür.
 - **Bağlantı göstergesi ve sorun giderici:** Uyarı yalnızca görüntü gerçekten takılınca çıkar. Sorunun hangi tarafta olduğunu gösterir, tek tıkla ya da otomatik düzeltir.
@@ -26,11 +26,22 @@ Yerelde iki kişiyi denemek için oda sahibi normal pencerede, misafir gizli pen
 
 Mikrofon ve ekran paylaşımı yalnızca HTTPS'te çalışır. Vercel'in verdiği adres HTTPS olduğu için ek ayar gerekmez.
 
+### Oda metrikleri (isteğe bağlı)
+
+Açık oda sayısı, odaların ne kadar açık kaldığı ve odaya girenler Upstash Redis'te tutulur. Açmak için Upstash'te bir Redis veritabanı oluştur ve REST bilgilerini ortam değişkeni olarak ekle (Vercel Storage'dan bağlanırsa `KV_REST_API_*` adlarıyla kendiliğinden eklenir):
+
+```
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+```
+
+Değişkenler yoksa metrik toplanmaz, uygulama aynen çalışır. Odadaki her sekme dakikada bir kısa sinyal gönderir; kapanınca "ayrıldı" bildirir. Saklananlar: oda kimliği, odada kullanılan isim, tarayıcı / işletim sistemi / cihaz türü (istekteki User-Agent'tan), giriş-çıkış zamanları. IP adresi saklanmaz. Oda ve kişi kayıtları son görülmeden 48 saat sonra silinir. Kalıcı olan yalnızca her ayın farklı oda ve kişi sayısıdır; kimlikler saklanmadan sayılır (Redis HyperLogLog).
+
 ## Mimari
 
 ```
 src/
-  app/                       route'lar (ince) + /api/embed-check
+  app/                       route'lar (ince) + /api/embed-check, /api/presence
   core/
     ui/                      Button, Card, Dialog, Switch, Select, Toast, Wordmark… (cva varyantları)
     ui/icons.ts              Phosphor: sadece kullanılan ikonlar, tekil import
@@ -44,12 +55,13 @@ src/
     home/                    ana sayfa başlığı (Framer Motion)
     tv/                      TV sahnesi: ana sayfa, lobi ve bekleme ekranları; odaya giriş geçişi
     room/                    PeerRoom (PeerJS), davet/onay, oda dolu, kimlik bilgisi, mini pencere
-    call/                    mikrofon, yankı engelleme, sesli sohbet, konuşma göstergesi, lobi
+    call/                    mikrofon, ses temizleme, sesli sohbet, konuşma göstergesi, lobi
     screen-share/            ScreenBroadcast: sabit bit hızı, kendini onarma, kesintisiz yenileme
     connection-health/       ölçüm, değerlendirme, otomatik düzeltme, gösterge
     watch/                   link algılama, oynatıcı adaptörleri, senkron
     chat/                    sohbet
     settings/                ses ve yayın ayarları
+    metrics/                 oda sinyali (usePresence) + Upstash REST istemcisi
 ```
 
 Feature'lar `core/realtime/contracts.ts` arayüzlerine bağlıdır. PeerJS yerine başka bir transport (Supabase, LiveKit) gelirse yalnızca `features/room` değişir.
@@ -73,11 +85,11 @@ WatchParty bunları şöyle aşar:
 
 Yükü paylaşan taraf taşır: kodlama ve yükleme onun bilgisayarında ve bağlantısında olur. İzleyenin indirme hızı da yeterli olmalıdır.
 
-### Ses ve yankı
+### Ses
 
-- Mikrofon `echoCancellation: "all"` ile açılır: yalnızca sesli sohbeti değil, bilgisayarın çaldığı her sesi (film, YouTube) temizler. Eski tarayıcılar bunu `true` olarak okur.
-- Paylaşılan ekranın sesi doğrudan WebRTC yolundan çalınır, böylece yankı engellemenin referansında kalır.
-- Biri konuşurken film sesi kısılır (Ayarlar → Ses → "Konuşurken yayını kıs").
+- Mikrofon yankı engellemesiz açılır: tarayıcının yankı engelleyicisi hoparlörden çıkan filmle boğuşup konuşmayı kesiyordu. Kulaklıksız kullanımda yankı olabilir.
+- Paylaşılan ekranın sesi doğrudan WebRTC yolundan çalınır (en düşük gecikme).
+- Arkadaşın konuşurken film sesi kısılır (Ayarlar → Ses → "Konuşurken yayını kıs"). Kendi mikrofonun filmi de duyduğu için kendi sesin saymaz.
 - Tüm ekran sistem sesiyle paylaşılırken `restrictOwnAudio` bu sekmenin sesini (arkadaşının sesini) yayına katmaz.
 
 ### Bağlantı göstergesi ve sorun giderici
@@ -98,6 +110,7 @@ Seviyeyi yalnızca izleyenin gördüğü şeyler düşürür: donma, atlanan kar
 - **Kimlik bilgisi verme:** Oda sahibi bir misafiri onaylayınca rastgele bir gizli anahtar üretir ve şifreli veri kanalından misafire verir.
 - **Yeniden bağlanma:** Anahtar bir daha gönderilmez. İki taraf HMAC-SHA256 challenge-response ile birbirini doğrular. Oda kimliğini ele geçiren biri anahtarı bilmediği için misafir onunla konuşmaz.
 - Sağ üstteki **Odadan ayrıl** düğmesi otomatik girişi kapatır.
+- **Donan bağlantı:** İki taraf 3 saniyede bir birbirine sinyal yollar. 12 saniye boyunca hiçbir şey gelmezse bağlantı ölü sayılır (tarayıcı bunu çoğu zaman bildirmez) ve kapatılır: misafir yeniden bağlanır, oda sahibi bekler. Ağ değişince sinyal sunucusu bağlantısı da tazelenir.
 
 ## Video kaynakları
 

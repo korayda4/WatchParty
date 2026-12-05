@@ -2,7 +2,7 @@
 
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFullscreen } from "@/core/hooks/use-fullscreen";
 import { useIdle } from "@/core/hooks/use-idle";
 import { useLatest } from "@/core/hooks/use-latest";
@@ -11,6 +11,7 @@ import { cn } from "@/core/lib/cn";
 import { Button } from "@/core/ui/button";
 import { Play, Question, SignOut, Spinner } from "@/core/ui/icons";
 import { toast, Toaster } from "@/core/ui/toast";
+import { availableSteps, Tour, type TourStep } from "@/core/ui/tour";
 import { Wordmark } from "@/core/ui/wordmark";
 import { AudioSink } from "@/features/call/components/audio-sink";
 import { VoiceOverlay } from "@/features/call/components/voice-overlay";
@@ -36,6 +37,7 @@ import { useConnectionHealth } from "@/features/connection-health/use-connection
 import { useStreamFixes } from "@/features/connection-health/use-stream-fixes";
 import { useScreenShare } from "@/features/screen-share/use-screen-share";
 import { SettingsDialog } from "@/features/settings/components/settings-dialog";
+import { usePresence } from "@/features/metrics/use-presence";
 import { useMediaPrefs } from "@/features/settings/media-prefs";
 import { QueueDialog } from "@/features/watch/components/queue-dialog";
 import { WatchStage } from "@/features/watch/components/watch-stage";
@@ -44,6 +46,7 @@ import { sourceInfo } from "@/features/watch/source";
 import { useWatchQueue, type WatchQueue } from "@/features/watch/use-watch-queue";
 import { useWatchRoom } from "@/features/watch/use-watch-room";
 import { useLatency, useLatencyProbe, useMediaLink, useRoomBus, useRoomState } from "../room-context";
+import { roomTour, roomTourSteps } from "../room-tour-steps";
 import { sessionStore } from "../session-store";
 import { useDocumentPip } from "../use-document-pip";
 import { ControlBar, type ControlBarProps } from "./control-bar";
@@ -63,7 +66,7 @@ const hasUserGesture = () =>
  */
 export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName: string; resumed: boolean }) {
   const router = useRouter();
-  const { status, role, remoteName, everConnected } = useRoomState();
+  const { status, role, remoteName, everConnected, pendingRequest } = useRoomState();
   const bus = useRoomBus();
   const link = useMediaLink();
   const latencyProbe = useLatencyProbe();
@@ -79,6 +82,9 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const watch = useWatchRoom(bus, { roomId, connected, role, latency: latencyProbe });
   const sharing = screen.localShare ? "me" : screen.remoteShare ? "friend" : null;
   const queue = useWatchQueue(bus, { roomId, connected, role, myName, open: watch.open });
+  // Room metrics (active rooms, how long they stay open): a heartbeat while this tab is in the room.
+  const [clientId] = useState(() => sessionStore.clientId());
+  usePresence({ roomId, clientId, name: myName, role });
   const [queueOpen, setQueueOpen] = useState(false);
   /** Something is on: a chat link can then also wait its turn instead of replacing it. */
   const live = !!watch.source || !!sharing;
@@ -131,6 +137,20 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [needsGesture, setNeedsGesture] = useState(() => resumed && !hasUserGesture());
+
+  // ---- room tour: by itself on the first entry in this browser, again from the help dialog ----
+  const [tourSteps, setTourSteps] = useState<TourStep[] | null>(null);
+  const startTour = useCallback(() => setTourSteps(availableSteps(roomTourSteps(role))), [role]);
+  const closeTour = useCallback(() => {
+    roomTour.markSeen();
+    setTourSteps(null);
+  }, []);
+  useEffect(() => {
+    if (resumed || roomTour.seen()) return;
+    // Once the black curtain of the entry transition has lifted (see .room-curtain).
+    const timer = setTimeout(startTour, 900);
+    return () => clearTimeout(timer);
+  }, [resumed, startTour]);
 
   // ---- chat visibility + unread ----
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -223,8 +243,8 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
         label: cam.local.permission === "denied" && !cam.local.on ? "Kamera engellendi: izin vermek için tıkla" : undefined,
       }
     : undefined;
-  // Own voice only counts with echo cancellation on: without it the mic also hears the film and would keep it lowered.
-  const talking = useTalking([prefs.echoCancellation ? localLevel : 0, voice.remoteMic ? remoteLevel : 0]);
+  // Only the friend's voice lowers the film: your own mic also hears the film and would keep it lowered.
+  const talking = useTalking([voice.remoteMic ? remoteLevel : 0]);
   const emptySlot =
     role === "host" && !everConnected ? (
       <InviteButton roomId={roomId} size="sm" label="Davet linkini kopyala" />
@@ -268,10 +288,11 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
         </NextLink>
         <div className="flex shrink-0 items-center gap-1.5 ml-auto">
           <ConnectionIndicator health={health} onOpen={() => setHealthOpen(true)} />
-          {role === "host" && <InviteButton roomId={roomId} className="hidden sm:inline-flex" />}
+          {role === "host" && <InviteButton data-tour="invite" roomId={roomId} className="hidden sm:inline-flex" />}
           <Button
             variant="secondary"
             size="icon"
+            data-tour="help"
             onClick={() => setHelpOpen(true)}
             title="Nasıl kullanılır?"
             aria-label="Nasıl kullanılır?"
@@ -292,6 +313,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
         <main className="flex min-w-0 flex-1 flex-col gap-3 p-3 sm:p-4">
           <div
             ref={stageRef}
+            data-tour="stage"
             {...idleHandlers}
             className={cn(
               "relative min-h-0 flex-1 overflow-hidden bg-black",
@@ -429,7 +451,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
             {/* Görüntü: only while a camera is on; height follows the pictures, resizable against the chat. */}
             <CameraSection layout={camLayout} tiles={camTiles.tiles} onAspect={camTiles.onAspect} />
             {/* Mesaj: the rest. */}
-            <div className="relative mt-3 flex min-h-28 flex-1 flex-col">
+            <div data-tour="chat" className="relative mt-3 flex min-h-28 flex-1 flex-col">
               <CameraSplitter layout={camLayout} className="absolute inset-x-0 -top-3 h-3" />
               <ChatPanel messages={chat.messages} onSend={chat.send} disabled={!connected} links={chatLinks} className="flex-1" />
             </div>
@@ -461,7 +483,16 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
         myName={myName}
         onAdd={(input) => addToQueue(input, true)}
       />
-      <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpDialog
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onStartTour={() => {
+          setHelpOpen(false);
+          startTour();
+        }}
+      />
+      {/* A join request goes first: the tour steps aside until it is answered. */}
+      {tourSteps && <Tour steps={tourSteps} onClose={closeTour} hidden={!!pendingRequest} doneLabel="Başlayalım" />}
       <HealthDialog
         open={healthOpen}
         onClose={() => setHealthOpen(false)}
@@ -517,7 +548,7 @@ function RoomBanner({ roomId }: { roomId: string }) {
         <span className="min-w-0 flex-1 text-fg/90">
           Davet linkini arkadaşına gönder. Linke girdiğinde burada onay isteği çıkacak. Bu sekmeyi açık tut.
         </span>
-        <InviteButton roomId={roomId} size="sm" variant="tinted" label="Kopyala" />
+        <InviteButton data-tour="invite" roomId={roomId} size="sm" variant="tinted" label="Kopyala" />
       </div>
     );
   }

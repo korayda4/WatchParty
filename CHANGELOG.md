@@ -9,8 +9,23 @@
 - Link kutusunda (boş ekran ve video üstü) "Sıraya ekle" düğmesi. Boş ekranda sıradakiler varsa "Başlat".
 - YouTube videolarının başlığı ve küçük resmi sırada ve oynatıcının altında görünür.
 
+### Bağlantı
+- Donan oda kendiliğinden toparlanır: 12 saniye boyunca karşıdan hiçbir şey gelmezse bağlantı ölü sayılır, misafir yeniden bağlanır, oda sahibi bekler. Önceden ölü bağlantı iki tarafta da "bağlı" görünüyordu; sayfayı yenileyen odada tek kalıyor, karşı taraf onu hâlâ odada görüyordu.
+- Sinyal sunucusu koparsa artan aralıklarla yeniden bağlanılır; ağ değişince (Wi-Fi, uykudan uyanma) hemen tazelenir. Açılmayan ya da cevapsız kalan bağlantı denemeleri bırakılıp yeniden denenir.
+- Sunucu bağlantısı yokken bağlanmaya çalışmak odayı "Bağlantı kurulamadı" hatasına düşürmez.
+
+### Metrikler
+- Oda metrikleri (Upstash Redis, isteğe bağlı): açık oda sayısı, odaların ne kadar açık kaldığı, odaya girenlerin adı, tarayıcısı, işletim sistemi ve cihaz türü. Odadaki sekme dakikada bir sinyal gönderir, kapanınca ayrıldığını bildirir; ortam değişkenleri yoksa hiçbir şey gönderilmez.
+- Kayıtlar 48 saat sonra silinir; kalıcı olarak yalnızca aylık oda ve kişi sayısı tutulur (kimlik saklamadan).
+
 ### Ses
-- Ses temizleme ve yankı engelleme varsayılan kapalı; eski ayarlar da bir kereliğine kapatılır.
+- Ses temizleme varsayılan kapalı; eski ayarlar da bir kereliğine kapatılır.
+- Yankı engelleme ayarı kaldırıldı: mikrofon hep yankı engellemesiz açılır. Film sesi yalnızca arkadaşın konuşurken kısılır.
+
+### Arayüz
+- Odaya ilk girişte tanıtım turu: ekran kararır, sırayla link kutusu, ekran paylaşımı, mikrofon ve kamera, ayarlar, sıra, sohbet, mini pencere, davet linki ve yardım öne çıkar. "?" menüsünden tekrar başlatılır.
+- TV'nin arkasında çok soluk noktalı duvar (imlecin çevresinde biraz belirginleşir) ve ekrandan sızan hafif renkli ışık; TV ekranında ve boş sahnede soluk ikon deseni. Boş sahnenin altında soluk WatchParty yazısı. Odanın geri kalanı renksiz.
+- Tüm pencereler (Sıra, Ayarlar, Yardım, Bağlantı, katılma isteği) tanıtım kartıyla aynı görünümde: WatchParty yazılı, hafif renkli ikon desenli üst bant ve renkli simge. Açılıp kapanırken yumuşak geçiş.
 
 ## 0.3.0 (2026-12-04)
 

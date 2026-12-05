@@ -53,7 +53,7 @@ function loadWasm(lib: Lib): Promise<ArrayBuffer> {
 /**
  * Cleans the outgoing microphone in the browser, Nvidia Broadcast style:
  *
- *   mic (browser echo cancellation + auto gain) ─► high-pass 80 Hz ─► RNNoise (AI denoise, WASM)
+ *   mic (browser auto gain) ─► high-pass 80 Hz ─► RNNoise (AI denoise, WASM)
  *     ─► voice dynamics (gate in strong mode, gentle compressor, -1 dBFS limiter) ─► cleaned track
  *
  * One 48 kHz AudioContext, mono throughout, suspended while no mic is attached. The cleaned track

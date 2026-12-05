@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/core/lib/cn";
 import { Accordion } from "@/core/ui/accordion";
+import { Button } from "@/core/ui/button";
 import { Dialog } from "@/core/ui/dialog";
-import { Check, DragHandle, Link, Mic, Play, QueueAdd, Settings, VideoCamera } from "@/core/ui/icons";
+import { Check, DragHandle, Headphones, Link, Mic, Play, Question, QueueAdd, Settings, VideoCamera } from "@/core/ui/icons";
 
 /** Miniature app window used as a simple "screenshot". */
 function Shot({ children, className }: { children: ReactNode; className?: string }) {
@@ -49,14 +50,33 @@ function Step({
   );
 }
 
-export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HelpDialog({ open, onClose, onStartTour }: { open: boolean; onClose: () => void; onStartTour?: () => void }) {
   // One section at a time: opening another closes the current one.
   const [current, setCurrent] = useState<string | null>(null);
   const bind = (id: string) => ({ open: current === id, onOpenChange: (o: boolean) => setCurrent(o ? id : null) });
 
   return (
-    <Dialog open={open} onClose={onClose} title="Nasıl kullanılır?" className="sm:max-w-lg">
-      <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Nasıl kullanılır?"
+      description="Her özellik kısaca, küçük örneklerle."
+      icon={Question}
+      tint={["#64d2ff", "#bf5af2"]}
+      className="sm:max-w-lg"
+    >
+      <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line">
+        {onStartTour && (
+          <div className="flex items-center gap-3 px-3.5 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium text-fg">Odayı tanıt</p>
+              <p className="text-xs text-muted">Video, yayın ve sohbet düğmelerinin yerini adım adım gösterir.</p>
+            </div>
+            <Button variant="primary" size="sm" onClick={onStartTour}>
+              <Play weight="fill" /> Başlat
+            </Button>
+          </div>
+        )}
         <Step
           {...bind("link")}
           title="Link yapıştırıp birlikte izle"
@@ -165,16 +185,13 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         />
         <Step
           {...bind("echo")}
-          title="Kulaklık yoksa yankı olur mu?"
-          text="Yankı engelleme ve ses temizleme varsayılan kapalı. Kulaklıksız konuşurken yankı olursa Ayarlar > Ses bölümünden yankı engellemeyi aç; hoparlörden çıkan filmi de temizler. Biri konuşurken film sesi kendiliğinden kısılır."
+          title="Kulaklık takmalı mıyım?"
+          text="Kulaklık önerilir: kulaklıksız konuşurken hoparlörden çıkan film ve arkadaşının sesi mikrofona girip yankı yapabilir. Arkadaşın konuşurken film sesi kendiliğinden kısılır; bunu Ayarlar > Ses bölümünden kapatabilirsin."
           shot={
             <Shot>
               <div className="flex items-center gap-2 text-[11px] text-fg">
-                <Mic className="size-4 text-muted" />
-                Yankı engelleme
-                <span className="ml-auto flex h-4 w-7 items-center justify-start rounded-full bg-white/12 px-0.5">
-                  <span className="size-3 rounded-full bg-fg/70" />
-                </span>
+                <Headphones className="size-4 text-muted" />
+                Kulaklıkla en temiz ses
               </div>
               <div className="mt-2 flex items-center gap-2 text-[11px] text-fg">
                 <Settings className="size-4 text-muted" />

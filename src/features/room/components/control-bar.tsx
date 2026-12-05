@@ -75,21 +75,24 @@ export function ControlBar({
         <div className="flex flex-wrap items-center gap-1.5">
           {status && <Group>{status}</Group>}
           <Group>
-            <Control label={mic.on ? "Mikrofonu kapat" : "Mikrofonu aç"} danger={!mic.on} onClick={mic.onToggle} disabled={mic.disabled}>
-              {mic.on ? <Mic /> : <MicOff />}
-            </Control>
-            {camera && (
-              <Control
-                label={camera.label ?? (camera.on ? "Kamerayı kapat" : "Kamerayı aç")}
-                active={camera.on}
-                onClick={camera.onToggle}
-                disabled={camera.disabled}
-              >
-                {camera.on ? <VideoCamera weight="fill" /> : <VideoCameraSlash />}
+            <div data-tour="media" className="flex items-center gap-1.5">
+              <Control label={mic.on ? "Mikrofonu kapat" : "Mikrofonu aç"} danger={!mic.on} onClick={mic.onToggle} disabled={mic.disabled}>
+                {mic.on ? <Mic /> : <MicOff />}
               </Control>
-            )}
+              {camera && (
+                <Control
+                  label={camera.label ?? (camera.on ? "Kamerayı kapat" : "Kamerayı aç")}
+                  active={camera.on}
+                  onClick={camera.onToggle}
+                  disabled={camera.disabled}
+                >
+                  {camera.on ? <VideoCamera weight="fill" /> : <VideoCameraSlash />}
+                </Control>
+              )}
+            </div>
             {screen.supported && (
               <Control
+                data-tour="screen"
                 label={screen.on ? "Paylaşımı durdur" : "Ekranı paylaş"}
                 active={screen.on}
                 onClick={screen.onToggle}
@@ -98,18 +101,24 @@ export function ControlBar({
                 <ScreenShare weight={screen.on ? "fill" : "regular"} />
               </Control>
             )}
-            <Control label="Ayarlar" onClick={onSettings}>
+            <Control data-tour="settings" label="Ayarlar" onClick={onSettings}>
               <Settings />
             </Control>
             {pip && (
-              <Control label={pip.on ? "Mini pencereyi kapat" : "Mini pencere"} active={pip.on} onClick={pip.onToggle} disabled={pip.disabled}>
+              <Control
+                data-tour="pip"
+                label={pip.on ? "Mini pencereyi kapat" : "Mini pencere"}
+                active={pip.on}
+                onClick={pip.onToggle}
+                disabled={pip.disabled}
+              >
                 <PictureInPicture />
               </Control>
             )}
           </Group>
 
           {(queue || playback) && (
-            <Group>
+            <Group tour="queue">
               {queue && (
                 <span className="relative">
                   <Control label={queue.count ? `Sıra (${queue.count} video)` : "Sıra"} onClick={queue.onOpen}>
@@ -138,7 +147,12 @@ export function ControlBar({
           <Group>
             {chat && (
               <span className="relative">
-                <Control label={chat.on ? "Sohbeti gizle" : "Sohbeti göster"} active={chat.on} onClick={chat.onToggle}>
+                <Control
+                  data-tour="chat"
+                  label={chat.on ? "Sohbeti gizle" : "Sohbeti göster"}
+                  active={chat.on}
+                  onClick={chat.onToggle}
+                >
                   <Chat weight={chat.on ? "fill" : "regular"} />
                 </Control>
                 {chat.unread > 0 && !chat.on && (
@@ -174,6 +188,11 @@ function Control({ label, danger, active, children, ...props }: ButtonProps & { 
   );
 }
 
-function Group({ children }: { children: ReactNode }) {
-  return <div className="flex items-center gap-1.5 [&+&]:border-l [&+&]:border-line-soft [&+&]:pl-1.5">{children}</div>;
+/** `tour`: the room tour can light up this group (see core/ui/tour). */
+function Group({ children, tour }: { children: ReactNode; tour?: string }) {
+  return (
+    <div data-tour={tour} className="flex items-center gap-1.5 [&+&]:border-l [&+&]:border-line-soft [&+&]:pl-1.5">
+      {children}
+    </div>
+  );
 }
