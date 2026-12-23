@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <radialGradient id="spyBg" cx="72%" cy="40%" r="72%">
+      <stop offset="0%" stop-color="#30d158" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#0d261a" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#101216" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lens" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#30d158" stop-opacity="0.28"/>
+      <stop offset="70%" stop-color="#101820" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#0a0e14" stop-opacity="0.85"/>
+    </radialGradient>
+    <filter id="sh"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.6"/></filter>
+  </defs>
+  <rect width="640" height="360" fill="#101216"/>
+  <rect width="640" height="360" fill="url(#spyBg)"/>
+  <!-- Noir Dossier Cards -->
+  <g transform="translate(290 95) rotate(-14)" filter="url(#sh)">
+    <rect width="142" height="92" rx="10" fill="#181c23" stroke="#ff453a" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect x="14" y="16" width="44" height="6" rx="3" fill="#ff453a" opacity="0.65"/>
+    <rect x="14" y="34" width="96" height="8" rx="4" fill="#ffffff" opacity="0.16"/>
+    <rect x="14" y="50" width="68" height="6" rx="3" fill="#ffffff" opacity="0.1"/>
+  </g>
+  <g transform="translate(365 65) rotate(6)" filter="url(#sh)">
+    <rect width="152" height="98" rx="10" fill="#16211c" stroke="#30d158" stroke-opacity="0.7" stroke-width="1.8"/>
+    <rect x="16" y="18" width="52" height="6" rx="3" fill="#30d158" opacity="0.85"/>
+    <rect x="16" y="38" width="106" height="9" rx="4" fill="#ffffff" opacity="0.22"/>
+    <rect x="16" y="56" width="76" height="6" rx="3" fill="#ffffff" opacity="0.12"/>
+  </g>
+  <g transform="translate(415 178) rotate(14)" filter="url(#sh)">
+    <rect width="142" height="92" rx="10" fill="#0d1015" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
+    <circle cx="112" cy="30" r="10" fill="#ff453a" opacity="0.7"/>
+    <rect x="16" y="26" width="66" height="8" rx="4" fill="#ffffff" opacity="0.18"/>
+    <rect x="16" y="46" width="92" height="6" rx="3" fill="#ffffff" opacity="0.09"/>
+  </g>
+  <!-- Sleek Magnifying Lens -->
+  <g transform="translate(445 155)" filter="url(#sh)">
+    <line x1="48" y1="48" x2="108" y2="108" stroke="#94a3b8" stroke-width="14" stroke-linecap="round"/>
+    <line x1="48" y1="48" x2="108" y2="108" stroke="#1e293b" stroke-width="10" stroke-linecap="round"/>
+    <circle r="64" fill="url(#lens)" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="4"/>
+    <path d="M-36 -28 A46 46 0 0 1 18 -42" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/>
+    <circle r="22" stroke="#30d158" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+</svg>

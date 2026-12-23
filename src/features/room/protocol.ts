@@ -46,6 +46,14 @@ export type RoomMessage =
   | { t: "caps"; decode: unknown }
   | { t: "health"; report: unknown }
   | { t: "fix-request"; fix: StreamFix }
+  // room mode & multiplayer games
+  | { t: "room-mode"; mode: "watch" | "games"; rev: number; host: boolean; by?: string; sync?: boolean }
+  | { t: "game-select"; gameId: string | null; difficulty?: "easy" | "medium" | "hard"; rev: number; host: boolean; sync?: boolean }
+  | { t: "game-state"; gameId: string; seq: number; state: unknown }
+  | { t: "game-action"; gameId: string; action: unknown }
+  | { t: "game-input"; gameId: string; input: unknown }
+  | { t: "game-rematch"; gameId: string; ready: boolean }
+  | { t: "game-scores"; scores: unknown; rev: number; host: boolean }
   // local-only: emitted by the transport when the other person drops
   | { t: "peer-left" };
 

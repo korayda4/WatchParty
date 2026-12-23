@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="70%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#ff375f" stop-opacity="0.24"/>
+      <stop offset="45%" stop-color="#ff9f0a" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#101216" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="c1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2a2f3a"/><stop offset="100%" stop-color="#16191e"/>
+    </linearGradient>
+    <filter id="sh"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity="0.55"/></filter>
+  </defs>
+  <rect width="640" height="360" fill="#101216"/>
+  <rect width="640" height="360" fill="url(#bg)"/>
+
+  <!-- Card 1 (Blue) -->
+  <g transform="translate(305 88) rotate(-18)" filter="url(#sh)">
+    <rect width="128" height="184" rx="16" fill="#161b24" stroke="#0a84ff" stroke-width="2.5"/>
+    <rect x="10" y="10" width="108" height="164" rx="10" fill="#0a84ff" opacity="0.16"/>
+    <ellipse cx="64" cy="92" rx="44" ry="62" transform="rotate(24 64 92)" stroke="#0a84ff" stroke-width="4" opacity="0.85"/>
+    <text x="64" y="106" text-anchor="middle" font-family="system-ui" font-size="44" font-weight="800" fill="#64d2ff">7</text>
+  </g>
+  <!-- Card 2 (Green) -->
+  <g transform="translate(362 68) rotate(-5)" filter="url(#sh)">
+    <rect width="128" height="184" rx="16" fill="#141d19" stroke="#30d158" stroke-width="2.5"/>
+    <rect x="10" y="10" width="108" height="164" rx="10" fill="#30d158" opacity="0.15"/>
+    <ellipse cx="64" cy="92" rx="44" ry="62" transform="rotate(24 64 92)" stroke="#30d158" stroke-width="4" opacity="0.85"/>
+    <text x="64" y="104" text-anchor="middle" font-family="system-ui" font-size="36" font-weight="800" fill="#5ef287">+2</text>
+  </g>
+  <!-- Card 3 (Red) -->
+  <g transform="translate(425 74) rotate(11)" filter="url(#sh)">
+    <rect width="128" height="184" rx="16" fill="#211419" stroke="#ff453a" stroke-width="2.5"/>
+    <rect x="10" y="10" width="108" height="164" rx="10" fill="#ff453a" opacity="0.18"/>
+    <ellipse cx="64" cy="92" rx="44" ry="62" transform="rotate(24 64 92)" stroke="#ff453a" stroke-width="4"/>
+    <text x="64" y="106" text-anchor="middle" font-family="system-ui" font-size="42" font-weight="800" fill="#ff7a85">Ø</text>
+  </g>
+  <!-- Hero Wild +4 Card -->
+  <g transform="translate(480 105) rotate(24)" filter="url(#sh)">
+    <rect width="126" height="182" rx="16" fill="url(#c1)" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+    <circle cx="63" cy="91" r="34" fill="#0d1015"/>
+    <path d="M63 57 A34 34 0 0 1 97 91 L63 91 Z" fill="#ff453a"/>
+    <path d="M97 91 A34 34 0 0 1 63 125 L63 91 Z" fill="#0a84ff"/>
+    <path d="M63 125 A34 34 0 0 1 29 91 L63 91 Z" fill="#30d158"/>
+    <path d="M29 91 A34 34 0 0 1 63 57 L63 91 Z" fill="#ffd60a"/>
+    <circle cx="63" cy="91" r="15" fill="#16191e"/>
+    <text x="63" y="96" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="800" fill="#ffffff">+4</text>
+  </g>
+</svg>

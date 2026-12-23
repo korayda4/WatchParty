@@ -1,5 +1,10 @@
+"use client";
+
 import { cva, type VariantProps } from "class-variance-authority";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/core/lib/cn";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 const wordmarkVariants = cva("inline-flex items-baseline whitespace-nowrap leading-none select-none", {
   variants: {
@@ -23,21 +28,79 @@ const CONFETTI = [
   { className: "-bottom-[0.05em] -right-[0.18em] h-[0.12em] w-[0.18em] rounded-[1px] bg-[#30d158]", delay: "1.8s" },
 ] as const;
 
-export type WordmarkProps = VariantProps<typeof wordmarkVariants> & { className?: string };
+export type WordmarkProps = VariantProps<typeof wordmarkVariants> & {
+  className?: string;
+  /** "watch" renders "WatchParty"; "games" clips smoothly to "Party Tonight". */
+  mode?: "watch" | "games";
+};
 
-/** "WatchParty" — plain "Watch", festive multicolour "Party". Text only, no logo glyph. */
-export function Wordmark({ size, className }: WordmarkProps) {
+/**
+ * "WatchParty" ↔ "Party Tonight" — rainbow "Party" glides smoothly via layout while
+ * "Watch" clips out on the left and "Tonight" clips in on the right.
+ */
+export function Wordmark({ size, className, mode = "watch" }: WordmarkProps) {
+  const still = useReducedMotion();
+  const isGames = mode === "games";
+
+  const clipInitial = still
+    ? { opacity: 0 }
+    : { y: "105%", opacity: 0, clipPath: "inset(100% 0% 0% 0%)", filter: "blur(2px)" };
+  const clipAnimate = still
+    ? { opacity: 1 }
+    : { y: "0%", opacity: 1, clipPath: "inset(0% 0% 0% 0%)", filter: "blur(0px)" };
+  const clipExit = still
+    ? { opacity: 0 }
+    : { y: "-105%", opacity: 0, clipPath: "inset(0% 0% 100% 0%)", filter: "blur(2px)" };
+
   return (
     <span className={cn(wordmarkVariants({ size }), className)}>
-      <span className="text-fg">Watch</span>
-      <span className="relative inline-block">
+      {/* Left slot: "Watch" in Watch mode */}
+      <AnimatePresence mode="popLayout" initial={false}>
+        {!isGames && (
+          <motion.span
+            key="watch-word"
+            layout={!still}
+            initial={clipInitial}
+            animate={clipAnimate}
+            exit={clipExit}
+            transition={{ duration: still ? 0.12 : 0.38, ease: EASE }}
+            className="inline-block overflow-hidden text-fg"
+          >
+            Watch
+          </motion.span>
+        )}
+      </AnimatePresence>
+
+      {/* Center/Anchor: rainbow "Party" glides smoothly between right & left */}
+      <motion.span
+        layout={!still}
+        transition={{ duration: 0.38, ease: EASE }}
+        className="relative inline-block"
+      >
         <span className="party-text">Party</span>
         <span aria-hidden className="pointer-events-none absolute inset-0">
           {CONFETTI.map((c) => (
             <span key={c.delay} className={cn("party-confetti absolute", c.className)} style={{ animationDelay: c.delay }} />
           ))}
         </span>
-      </span>
+      </motion.span>
+
+      {/* Right slot: "Tonight" in Games mode */}
+      <AnimatePresence mode="popLayout" initial={false}>
+        {isGames && (
+          <motion.span
+            key="tonight-word"
+            layout={!still}
+            initial={clipInitial}
+            animate={clipAnimate}
+            exit={clipExit}
+            transition={{ duration: still ? 0.12 : 0.38, ease: EASE }}
+            className="ml-[0.24em] inline-block overflow-hidden text-fg"
+          >
+            Tonight
+          </motion.span>
+        )}
+      </AnimatePresence>
     </span>
   );
 }

@@ -36,6 +36,9 @@ import { useAutoFix } from "@/features/connection-health/use-auto-fix";
 import { useConnectionHealth } from "@/features/connection-health/use-connection-health";
 import { useStreamFixes } from "@/features/connection-health/use-stream-fixes";
 import { useScreenShare } from "@/features/screen-share/use-screen-share";
+import { GamesStage } from "@/features/games/components/games-stage";
+import { getGameById } from "@/features/games/registry";
+import { useGameRoom, type GameRoom } from "@/features/games/use-game-room";
 import { SettingsDialog } from "@/features/settings/components/settings-dialog";
 import { usePresence } from "@/features/metrics/use-presence";
 import { useMediaPrefs } from "@/features/settings/media-prefs";
@@ -80,8 +83,28 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   const voice = useVoiceCall({ media: link, bus, local, connected, role, mic: localState.mic.on });
   const screen = useScreenShare(link, bus, connected);
   const watch = useWatchRoom(bus, { roomId, connected, role, latency: latencyProbe });
+  const games = useGameRoom(bus, {
+    connected,
+    role,
+    myName,
+    onEnterGames: () => watch.pauseForSwitch(),
+    onModeNotice: (nextMode, by) => {
+      if (!by) return;
+      toast.show(nextMode === "games" ? `${by} Oyunlar moduna geçti` : `${by} İzleme moduna döndü`);
+    },
+  });
+  const inGames = games.mode === "games";
   const sharing = screen.localShare ? "me" : screen.remoteShare ? "friend" : null;
-  const queue = useWatchQueue(bus, { roomId, connected, role, myName, open: watch.open });
+  const queue = useWatchQueue(bus, {
+    roomId,
+    connected,
+    role,
+    myName,
+    open: (url) => {
+      if (games.mode === "games") games.setMode("watch");
+      return watch.open(url);
+    },
+  });
   // Room metrics (active rooms, how long they stay open): a heartbeat while this tab is in the room.
   const [clientId] = useState(() => sessionStore.clientId());
   usePresence({ roomId, clientId, name: myName, role });
@@ -96,6 +119,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
   };
   const openLink = (input: string) => {
     const ok = watch.open(input);
+    if (ok && games.mode === "games") games.setMode("watch");
     if (ok && sharing) toast.show("Link açıldı. Ekran paylaşımı bitince görünecek.");
     return ok;
   };
@@ -268,8 +292,11 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
     onSettings: () => setSettingsOpen(true),
     pip: pip.supported ? { on: !!pip.pipWindow, onToggle: () => (pip.pipWindow ? pip.close() : void pip.open()) } : undefined,
     playback:
-      watch.source && !sharing ? { canSync: watch.controllable, onSync: watch.pushSync, onCountdown: watch.startCountdown } : undefined,
-    queue: { count: queue.items.length, onOpen: () => setQueueOpen(true) },
+      !inGames && watch.source && !sharing
+        ? { canSync: watch.controllable, onSync: watch.pushSync, onCountdown: watch.startCountdown }
+        : undefined,
+    queue: !inGames ? { count: queue.items.length, onOpen: () => setQueueOpen(true) } : undefined,
+    games: { on: inGames, onToggle: () => games.setMode(inGames ? "watch" : "games") },
     theater: wide && !fs.isFullscreen ? { on: theater, onToggle: toggleTheater } : undefined,
     fullscreen: { on: fs.isFullscreen, onToggle: () => void fs.toggle() },
     chat: immersive
@@ -283,8 +310,12 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
       <div aria-hidden className="room-curtain" />
       {/* Header */}
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-3 sm:px-4">
-        <NextLink href="/" className="flex shrink-0 items-center" aria-label="WatchParty, ana sayfa">
-          <Wordmark size="sm" />
+        <NextLink
+          href="/"
+          className="flex shrink-0 items-center"
+          aria-label={inGames ? "Party Tonight, ana sayfa" : "WatchParty, ana sayfa"}
+        >
+          <Wordmark size="sm" mode={inGames ? "games" : "watch"} />
         </NextLink>
         <div className="flex shrink-0 items-center gap-1.5 ml-auto">
           <ConnectionIndicator health={health} onOpen={() => setHealthOpen(true)} />
@@ -316,33 +347,46 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
             data-tour="stage"
             {...idleHandlers}
             className={cn(
-              "relative min-h-0 flex-1 overflow-hidden bg-black",
+              "relative min-h-0 flex-1 overflow-hidden",
+              inGames ? "bg-bg" : "bg-black",
               fs.isFullscreen ? "rounded-none" : "rounded-md ring-1 ring-line-soft",
               hideChrome && "cursor-none",
             )}
           >
-            <WatchStage
-              watch={watch}
-              localShare={screen.localShare}
-              remoteShare={screen.remoteShare}
-              canShare={screen.supported}
-              shareDisabled={!connected}
-              onShare={() => void screen.start()}
-              onStopShare={screen.stop}
-              controlsHidden={hideChrome}
-              outgoing={outgoing}
-              talking={talking}
-              onOpen={openLink}
-              onQueue={(input) => addToQueue(input)}
-              queueCount={queue.items.length}
-              onPlayNext={queue.playNext}
-              onShowQueue={() => setQueueOpen(true)}
-              onEnded={(url) => {
-                // Only the video that is still on the stage moves the queue on (not a late event from the old one).
-                if (watch.isCurrent(url)) queue.playNext();
-              }}
-              floatingLink={!fs.isFullscreen}
-            />
+            {inGames ? (
+              <GamesStage
+                games={games}
+                bus={bus}
+                role={role}
+                connected={connected}
+                myName={myName}
+                friendName={friendName}
+                latencyMs={latencyMs}
+              />
+            ) : (
+              <WatchStage
+                watch={watch}
+                localShare={screen.localShare}
+                remoteShare={screen.remoteShare}
+                canShare={screen.supported}
+                shareDisabled={!connected}
+                onShare={() => void screen.start()}
+                onStopShare={screen.stop}
+                controlsHidden={hideChrome}
+                outgoing={outgoing}
+                talking={talking}
+                onOpen={openLink}
+                onQueue={(input) => addToQueue(input)}
+                queueCount={queue.items.length}
+                onPlayNext={queue.playNext}
+                onShowQueue={() => setQueueOpen(true)}
+                onEnded={(url) => {
+                  // Only the video that is still on the stage moves the queue on (not a late event from the old one).
+                  if (watch.isCurrent(url)) queue.playNext();
+                }}
+                floatingLink={!fs.isFullscreen}
+              />
+            )}
 
             <div
               className={cn(
@@ -375,8 +419,8 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
             <VoiceOverlay
               people={friend ? [friend, me] : [me]}
               className={cn(
-                "pointer-events-none absolute left-3 z-5 transition-[top] duration-300 ease-out",
-                fs.isFullscreen && !smUp && !hideChrome ? "top-17" : "top-3",
+                "pointer-events-none absolute left-3 z-5 transition-[top,bottom] duration-300 ease-out",
+                inGames ? "bottom-3" : fs.isFullscreen && !smUp && !hideChrome ? "top-17" : "top-3",
               )}
             />
             {/* New messages from the friend float in for ten seconds each, over whatever is playing. */}
@@ -435,7 +479,7 @@ export function RoomShell({ roomId, myName, resumed }: { roomId: string; myName:
           {!fs.isFullscreen && (
             <ControlBar
               variant="bar"
-              info={<StageInfo watch={watch} screen={screen} queue={queue} friendName={friendName} />}
+              info={<StageInfo watch={watch} screen={screen} queue={queue} games={games} friendName={friendName} />}
               {...controls}
             />
           )}
@@ -559,18 +603,26 @@ function StageInfo({
   watch,
   screen,
   queue,
+  games,
   friendName,
 }: {
   watch: ReturnType<typeof useWatchRoom>;
   screen: ReturnType<typeof useScreenShare>;
   queue: WatchQueue;
+  games: GameRoom;
   friendName: string;
 }) {
   const current = useLinkInfo(watch.source);
   const next = useLinkInfo(queue.items[0]?.url ?? null);
   let title = "Henüz bir şey açılmadı";
-  let subtitle = "Link yapıştır veya ekranını paylaş";
-  if (screen.remoteShare) {
+  let subtitle = "Link yapıştır, ekranını paylaş veya oyun aç";
+  if (games.mode === "games") {
+    const active = games.activeGame ? getGameById(games.activeGame) : null;
+    title = active ? active.title : "Oyun Salonu";
+    subtitle = active
+      ? `${active.category === "coop-ai" ? "Takımlı AI'ya Karşı" : "1v1 Düello"} · ${active.tagline}`
+      : "5 rekabetçi 1v1 ve 5 takımlı AI'ya karşı oyun";
+  } else if (screen.remoteShare) {
     title = `${friendName} ekranını paylaşıyor`;
     subtitle = "Yayın durumu için üstteki sinyal simgesine tıkla";
   } else if (screen.localShare) {
@@ -580,7 +632,7 @@ function StageInfo({
     title = current.title;
     subtitle = `${current.site} · ${sourceInfo[watch.source.kind].sync}`;
   }
-  if (next) subtitle = `${subtitle} · Sıradaki: ${next.title}`;
+  if (games.mode !== "games" && next) subtitle = `${subtitle} · Sıradaki: ${next.title}`;
   return (
     <div className="min-w-0">
       <p className="truncate text-[15px] font-semibold">{title}</p>

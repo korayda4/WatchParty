@@ -1,4 +1,4 @@
-import { Chat, Mic, PictureInPicture, Play, Popcorn, Question, Queue, ScreenShare, Settings, UserPlus } from "@/core/ui/icons";
+import { Chat, GameController, Mic, PictureInPicture, Play, Popcorn, Question, Queue, ScreenShare, Settings, UserPlus } from "@/core/ui/icons";
 import type { TourStep } from "@/core/ui/tour";
 import type { RoomRole } from "./protocol";
 
@@ -40,6 +40,14 @@ export function roomTourSteps(role: RoomRole): TourStep[] {
       targets: ["link", "stage"],
       title: "Video aç",
       text: "YouTube, .mp4 veya .m3u8 linkini yapıştırıp Aç'a bas. Oynatma, durdurma ve ileri sarma ikinizde aynı anda olur. Video oynarken kutu, imleç görüntünün üstündeyken belirir.",
+    },
+    {
+      id: "games",
+      icon: GameController,
+      tint: ["#0a84ff", "#bf5af2"],
+      targets: ["mode-switch"],
+      title: "Birlikte oyun oyna",
+      text: "İzle ile Oyunlar arasında tek tıkla geçebilirsin. 5 adet 1v1 ve 5 adet takımlı AI'ya karşı oyun ikinizde senkron açılır; videon kaldığı yerde bekler.",
     },
     {
       id: "screen",

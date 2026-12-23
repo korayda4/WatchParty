@@ -202,5 +202,34 @@ export function useWatchRoom(
     if (desired.current) applySync(desired.current);
   };
 
-  return { source, openedBy, countdown, controllable, open, isCurrent, pushSync, startCountdown, resume, onReady, onLocalChange };
+  /** Gently pause local playback & save timestamp when switching from Watch to Games mode. */
+  const pauseForSwitch = useCallback(() => {
+    const c = controller.current;
+    if (c) {
+      const time = c.getTime();
+      desired.current = { playing: false, time };
+      pendingApply.current = true;
+      ignoreLocalUntil.current = Date.now() + ECHO_GUARD_MS;
+      if (c.isPlaying()) c.pause();
+    } else if (desired.current) {
+      desired.current = { ...desired.current, playing: false };
+      pendingApply.current = true;
+    }
+    persist();
+  }, [persist]);
+
+  return {
+    source,
+    openedBy,
+    countdown,
+    controllable,
+    open,
+    isCurrent,
+    pushSync,
+    startCountdown,
+    resume,
+    pauseForSwitch,
+    onReady,
+    onLocalChange,
+  };
 }

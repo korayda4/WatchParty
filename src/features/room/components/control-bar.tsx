@@ -7,6 +7,7 @@ import {
   Chat,
   ExitFullscreen,
   Fullscreen,
+  GameController,
   Mic,
   MicOff,
   PictureInPicture,
@@ -14,6 +15,7 @@ import {
   Resync,
   ScreenShare,
   Settings,
+  Television,
   Theater,
   Timer,
   VideoCamera,
@@ -37,6 +39,8 @@ export type ControlBarProps = {
   playback?: { canSync: boolean; onSync: () => void; onCountdown: () => void };
   /** Opens the shared "up next" list; `count` links are waiting. */
   queue?: { count: number; onOpen: () => void };
+  /** Toggle between Watch mode and Games mode (also works in fullscreen). */
+  games?: Toggle;
   theater?: Toggle;
   fullscreen: Toggle;
   chat?: Toggle & { unread: number };
@@ -56,6 +60,7 @@ export function ControlBar({
   pip,
   playback,
   queue,
+  games,
   theater,
   fullscreen,
   chat,
@@ -145,6 +150,30 @@ export function ControlBar({
           )}
 
           <Group>
+            {games && (
+              <Button
+                data-tour="mode-switch"
+                size="md"
+                variant={overlay ? "material" : "secondary"}
+                pressed={!overlay && games.on}
+                onClick={games.onToggle}
+                title={games.on ? "İzleme moduna geç" : "Oyunlar moduna geç"}
+                aria-label={games.on ? "İzle" : "Oyna"}
+                disabled={games.disabled}
+              >
+                {games.on ? (
+                  <>
+                    <Television weight="fill" />
+                    <span>İzle</span>
+                  </>
+                ) : (
+                  <>
+                    <GameController weight="fill" />
+                    <span>Oyna</span>
+                  </>
+                )}
+              </Button>
+            )}
             {chat && (
               <span className="relative">
                 <Control
